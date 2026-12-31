@@ -1,4 +1,3 @@
-import { setTimeout as pause } from 'node:timers/promises';
 import { readFileSync } from 'node:fs';
 import { isAbsolute } from 'node:path';
 
@@ -94,30 +93,35 @@ export function forgejoRepository({ project, name, id, instance, viewers, sync }
     sync: sync && {
       secret: sync.secret,
       read: (ref) => read(sync, ref),
-      issues: () => issues(sync, true),
+      pages: (start) => pages(sync, start),
     },
   };
 
   async function read(credentials, { number }) {
     if (!numeric(number)) return null;
     const api = await open(credentials);
+    if (!api && sync && credentials === sync) throw Error('Invalid Forgejo sync identity');
     if (!api) return null;
-    const result = api.issue(await api.get(api.path + '/' + number));
+    // A missing issue can be retired. A missing account or repository should
+    // instead keep the delivery pending until the mapping is repaired.
+    const result = await api.get(api.path + '/' + number).then(api.issue, (error) => {
+      if (error.status === 404) return null;
+      throw error;
+    });
     return result?.number === number ? result : null;
   }
-  async function* issues(credentials, background = false) {
+  async function* issues(credentials) {
+    for await (const batch of pages(credentials)) yield* batch;
+  }
+  async function* pages(credentials, start = 1) {
     const api = await open(credentials);
     if (!api) throw Error('No Forgejo access');
     // A server can cap the page size. Only an empty page finishes the scan.
-    for (let page = 1; page <= 10000; page++) {
-      if (background && page > 1) await pause(1000);
+    for (let page = start; page <= 10000; page++) {
       const rows = await api.get(api.path + '?type=issues&state=all&limit=50&page=' + page);
       if (!Array.isArray(rows)) throw Error('Invalid Forgejo page');
       if (!rows.length) return;
-      for (const row of rows) {
-        const result = api.issue(row);
-        if (result) yield result;
-      }
+      yield rows.map(api.issue).filter(Boolean);
     }
     throw Error('Incomplete Forgejo scan');
   }

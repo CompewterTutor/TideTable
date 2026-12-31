@@ -42,8 +42,8 @@ export interface StreamEvent {
 }
 
 // Only the SvelteKit server authenticates requests to the hub.
-async function getJson<T>(path: string): Promise<T> {
-  const res = await fetch(path);
+async function getJson<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(path, init);
   if (res.status === 401) window.location.replace('/login');
   if (res.status === 403) throw new Error('Access denied. Ask a project maintainer to check your role.');
   if (res.status === 409) throw new Error('Conflict. Refresh and check the active claim.');
@@ -83,7 +83,10 @@ export interface GraphPayload {
 }
 
 export function fetchGraph(slug: string): Promise<GraphPayload> {
-  return getJson<GraphPayload>(`/api/${encodeURIComponent(slug)}/graph`);
+  // Bound a stalled read so it cannot suppress all later access checks.
+  return getJson<GraphPayload>(`/api/${encodeURIComponent(slug)}/graph`, {
+    cache: 'no-store', signal: AbortSignal.timeout(15000),
+  });
 }
 
 export interface StreamOptions {

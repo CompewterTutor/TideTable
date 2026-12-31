@@ -308,6 +308,8 @@ test('signed Forgejo deliveries survive restart and recover missed changes witho
   const secret = randomBytes(32).toString('hex');
   const path = '/hooks/forgejo/demo/pilot';
   let now = 0, reads = 0, throttled = false;
+  const pages = [];
+  let failedPage = false, account = 5;
   const row = { id: 77, number: 7, repository: { id: 42 }, state: 'open', title: 'Private',
     updated_at: '2026-01-01T00:00:00Z', html_url: instance + '/team/demo/issues/7' };
   const repo = forgejoRepository({
@@ -315,14 +317,20 @@ test('signed Forgejo deliveries survive restart and recover missed changes witho
     sync: { userId: '5', token: 'background', secret }
   }, async (url, init) => {
     assert.equal(init.headers.Authorization, 'token background');
-    if (url.endsWith('/user')) return Response.json({ id: 5 });
+    if (url.endsWith('/user')) return Response.json({ id: account });
     if (url.endsWith('/repositories/42')) return Response.json({ id: 42, full_name: 'team/demo' });
     if (url.endsWith('/issues/7')) {
       reads++;
       if (throttled) return new Response(null, { status: 429, headers: { 'retry-after': '60' } });
       return Response.json(row);
     }
-    return Response.json(url.endsWith('page=1') ? [row] : []);
+    const page = Number(new URL(url).searchParams.get('page'));
+    pages.push(page);
+    if (page === 2 && !failedPage) {
+      failedPage = true;
+      return new Response(null, { status: 503 });
+    }
+    return Response.json(page === 1 ? [row] : []);
   });
   issueLinks(db, [repo]);
   db.prepare("INSERT INTO issue_links VALUES ('demo','1.0.2','forgejo',?,'42','77','7','old','',0)").run(instance);
@@ -345,17 +353,39 @@ test('signed Forgejo deliveries survive restart and recover missed changes witho
   assert.equal(await send('one'), 204);
   await worker.tick();
   assert.equal(link().url, row.html_url);
+  assert.deepEqual(pages, [1]);
+  now += 2000;
+  await worker.tick();
+  assert.equal(reads, 1); // A delivery ran before the second scan page.
+  assert.deepEqual(pages, [1]);
+  now += 2000;
+  await worker.tick();
+  assert.deepEqual(pages, [1, 2]);
+  now += 5000;
+  await worker.tick();
+  assert.deepEqual(pages, [1, 2, 2]); // Recover at the failed page.
+  assert.equal(await send('identity'), 202);
+  account = 6;
+  now += 2000;
+  await worker.tick();
+  const pending = () => db.prepare('SELECT count(*) AS n FROM forgejo_receipts WHERE finished IS NULL').get().n;
+  assert.equal(pending(), 1);
+  account = 5;
+  now += 5000;
+  await worker.tick();
+  assert.equal(pending(), 0);
+  assert.equal(await send('throttle'), 202);
   now += 2000;
   throttled = true;
   await worker.tick();
   now += 59000;
   await worker.tick();
-  assert.equal(reads, 1);
+  assert.equal(reads, 3);
   now += 1000;
   throttled = false;
   row.updated_at = '2026-01-03T00:00:00Z';
   await Promise.all([worker.tick(), worker.tick()]);
-  assert.equal(reads, 2);
+  assert.equal(reads, 4);
   assert.equal(link().revision, row.updated_at);
   assert.equal(await send('late-close'), 202);
   now += 2000;
@@ -368,6 +398,6 @@ test('signed Forgejo deliveries survive restart and recover missed changes witho
   assert.equal(link().revision, row.updated_at);
   assert.equal(link().task, '1.0.2');
   assert.equal(await repo.read('unknown', { number: '7' }), null);
-  assert.equal(db.prepare('SELECT count(*) AS n FROM forgejo_receipts WHERE finished IS NULL').get().n, 0);
+  assert.equal(pending(), 0);
   db.close();
 });

@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Python and Rust clients can cache a private graph for offline reading
+  and export a milestone report that preserves manual edits.
+
+- The dashboard can show Forgejo issue links with per-viewer access checks.
+  Optional signed webhooks and periodic scans refresh link metadata. A
+  removable Forgejo Tasks tab links back to the graph.
+
 - Project pages link to an interactive task graph and accessible list. Follow
   dependencies, search by title or ID and see live blockers grouped by phase.
 

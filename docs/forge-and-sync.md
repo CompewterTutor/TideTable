@@ -162,7 +162,8 @@ navigator without hiding dependencies of the selected task.
 
 The graph reads `GET /api/<slug>/graph` using the current dashboard session.
 It refreshes on events and reconnection and polls every 30 seconds for
-changes that emit no event. A denied read clears the graph. To run the
+changes that emit no event. A denied read or a 15-second request timeout
+clears the graph. Reconnecting or the next poll retries the read. To run the
 browser rehearsal in `web/`, run `npm ci`, `npm run build` and
 `npm run test:graph`. Set `TT_CHROME` to a local Chromium executable if the
 Playwright browser is unavailable. The test uses an isolated loopback server,
@@ -242,8 +243,10 @@ duplicate or ignored. Unauthenticated browser requests cannot read links
 through this endpoint.
 
 Once initialized, the dashboard checks the queue every two seconds. Each
-mapping scans linked repositories on startup and hourly, pausing a second
-between pages. Failed reads back off from five seconds to one hour and
+mapping scans linked repositories on startup and hourly. The worker reads
+one page per turn and gives queued deliveries a turn between pages.
+A failed page resumes at that page while the process stays up. Failed
+reads back off from five seconds to one hour and
 respect longer Retry-After delays. Check dashboard logs for deferred
 mappings and verify the token, repository ID and permissions. On restart
 pending deliveries resume and the first scan runs again. Remove `sync`

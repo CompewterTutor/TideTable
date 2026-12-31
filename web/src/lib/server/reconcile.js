@@ -45,6 +45,9 @@ export function forgejoSync(db, repositories, now = Date.now) {
       secret,
       client: repo.sync,
       nextScan: 0,
+      page: 1,
+      iterator: null,
+      preferDelivery: false,
       resume: 0,
       failures: 0,
     });
@@ -101,9 +104,12 @@ export function forgejoSync(db, repositories, now = Date.now) {
   async function processRoute(route) {
     const { repo, client, key } = route;
     if (route.resume > now()) return;
-    const scan = route.nextScan <= now();
-    const job = scan ? null : queued.get(key);
-    if (!scan && !job) return;
+    // Give both a long scan and a busy delivery queue a turn. A page is
+    // committed before the cursor advances, so retry never skips a page.
+    const due = route.nextScan <= now();
+    const job = !due || route.preferDelivery ? queued.get(key) : null;
+    if (!due && !job) return;
+    route.preferDelivery = !job;
     const identity = [repo.project, repo.instance, repo.id];
     const rows = new Map(links.all(...identity).map((row) => [row.issue, row]));
     function apply(issue) {
@@ -119,9 +125,17 @@ export function forgejoSync(db, repositories, now = Date.now) {
       update.run(issue.number, issue.url, issue.revision, ...identity, issue.id, row.revision);
     }
     try {
-      if (scan) {
-        if (rows.size) for await (const issue of client.issues()) apply(issue);
-        route.nextScan = now() + hour;
+      if (!job) {
+        route.iterator ??= client.pages(route.page);
+        const batch = rows.size ? await route.iterator.next() : { done: true };
+        if (batch.done) {
+          route.iterator = null;
+          route.page = 1;
+          route.nextScan = now() + hour;
+        } else {
+          for (const issue of batch.value) apply(issue);
+          route.page++;
+        }
       } else {
         const row = rows.get(job.issue);
         if (row) {
@@ -134,7 +148,13 @@ export function forgejoSync(db, repositories, now = Date.now) {
       route.failures = 0;
     } catch (e) {
       const backoff = Math.min(hour, 5000 * 2 ** Math.min(route.failures++, 10));
-      if (job && e.status === 404) finish.run(now(), job.rowid);
+      if (!job) {
+        route.iterator = null;
+        if (route.page > 10000) {
+          route.page = 1;
+          route.nextScan = now() + hour;
+        }
+      }
       route.resume = now() + Math.max(backoff, e.retryMs || 0);
       console.warn('Forgejo reconciliation deferred for', repo.project, repo.name);
     }

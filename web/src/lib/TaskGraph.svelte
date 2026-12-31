@@ -39,10 +39,14 @@
     let active = true;
     let stream: EventSource | null = null;
     let pending = false;
-    let again = false;
+    let queued: boolean | undefined;
     async function refresh(openStream = true) {
       if (!active) return;
-      if (pending) { again = true; return; }
+      if (pending) {
+        // Preserve a refused stream's polling-only retry even during a graph fetch.
+        queued = (queued ?? true) && openStream;
+        return;
+      }
       pending = true;
       try {
         const next = await fetchGraph(slug);
@@ -74,7 +78,11 @@
         error = e instanceof Error ? e.message : 'Cannot load this project';
       } finally {
         pending = false;
-        if (again) { again = false; void refresh(); }
+        if (queued !== undefined) {
+          const next = queued;
+          queued = undefined;
+          void refresh(next);
+        }
       }
     }
     void refresh();

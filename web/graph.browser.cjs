@@ -94,7 +94,8 @@ const path = require('node:path');
       if (req.headers.get('authorization') === 'token sync' && req.url.includes('/issues?'))
         return Response.json([]);
       assert.ok(['token fixture', 'token sync'].includes(req.headers.get('authorization')));
-      if (revoked && req.headers.get('authorization') === 'token fixture') return new Response(null, { status: 403 });
+      if (revoked && req.headers.get('authorization') === 'token fixture')
+        return new Response(null, { status: 403 });
       if (req.url.endsWith('/user')) return Response.json({ id: 5 });
       if (req.url.endsWith('/repositories/42'))
         return Response.json({ id: 42, private: true, full_name: 'team/demo' });
@@ -190,8 +191,13 @@ const path = require('node:path');
     await issue.waitFor();
     assert.equal(await issue.getAttribute('href'), instance + '/team/demo/issues/7');
     assert.match(await page.locator('article').innerText(), /Blocked/);
+    const hidden = page.waitForResponse(
+      (response) =>
+        response.url() === base + '/api/demo/links?task=1.0.2' && response.status() === 200,
+    );
     revoked = true;
     controller.enqueue(Buffer.from('data: {"slug":"demo","event":"start"}\n\n'));
+    assert.deepEqual(await (await hidden).json(), { issues: [] });
     await issue.waitFor({ state: 'detached' });
     await page.getByRole('button', { name: 'List', exact: true }).click();
     await page.getByText('Requires phases 1.0').waitFor();
@@ -211,13 +217,21 @@ const path = require('node:path');
     revision = 10;
     controller.close();
     await page.getByText(/Revision 10 · Live/).waitFor({ timeout: 12000 });
+    // A hung read must expire, clear private content and allow the next reconnect.
+    await page.route('**/api/demo/graph', () => {}, { times: 1 });
+    notify();
+    await page.getByRole('alert').waitFor({ timeout: 22000 });
+    assert.equal(await page.locator('article,.browser').count(), 0);
+    revision = 11;
+    await page.evaluate(() => window.dispatchEvent(new Event('online')));
+    await page.getByText(/Revision 11 · Live/).waitFor();
     denied = true;
     controller.close();
     await page.getByRole('alert').waitFor();
     assert.equal(await page.locator('article,.browser').count(), 0);
     assert.deepEqual(errors, []);
     console.log(
-      'PASS private issue link, escaped title, forge denial, keyboard activation, dependencies, phase links, list, search, mobile width, streamed refresh, revocation',
+      'PASS private issue link, escaped title, forge denial, keyboard activation, dependencies, phase links, list, search, mobile width, streamed refresh, timeout recovery, revocation',
     );
   } finally {
     await browser.close();

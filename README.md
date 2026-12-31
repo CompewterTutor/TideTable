@@ -42,7 +42,8 @@ Without installing, `python -m tidetable <command>` and `python scripts/tidetabl
 
 In a [linked checkout](docs/integration-guide.md#connect-a-checkout), omit
 the file to work on the saved hub project. Use `--local` for the separate
-checkout file.
+checkout file. See the [Forgejo setup guide](docs/forge-and-sync.md#configure-the-read-only-forgejo-pilot)
+to show private issue links in the dashboard graph.
 
 For local work the todo file is optional on roadmap commands. Leave it out and TideTable uses the
 `todo*.json` in the first of `.`, `docs/`, `.tidetable/` that has one. Several
@@ -55,7 +56,11 @@ and is never defaulted.
 | `--server URL connect PROJECT` | Verify an existing hub project and remember it for this checkout. |
 | `migrate SOURCE HUB_FILE` | [Preview a stopped cutover](docs/forge-and-sync.md#migrate-a-stopped-project) with the Python operator CLI. |
 | `connection` | Show the saved checkout source offline. |
-| `disconnect` | Forget the connection and leave both roadmaps intact. |
+| `disconnect` | Clear the saved link and current credential's graph cache. Both roadmaps stay intact. |
+| `graph PROJECT --cache` | Save a [private offline graph](docs/forge-and-sync.md#offline-graphs-and-milestones) for the current credential. |
+| `graph PROJECT --offline` | Read the stale graph and its refresh time without contacting the hub. |
+| `graph PROJECT --logout` | Clear that credential's graph cache for the project. |
+| `graph PROJECT --snapshot NAME --visibility private` | Export a private milestone report from the live graph. |
 | `validate <file>` | JSON Schema check **plus** semantic checks: duplicate IDs, dangling prerequisites, cycles (between tasks, phases or both), task/phase ID mismatches |
 | `ready <file>` | Every task that can start right now. `--disjoint` narrows it to a set whose owned paths do not collide — the list that is actually safe to fan out |
 | `next <file>` | The single task to pick up. Resumes an `in_progress` task the caller may claim, else the first ready task in scheduling order |
