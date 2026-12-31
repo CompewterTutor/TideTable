@@ -32,7 +32,7 @@ tidetable disconnect
 Connect verifies project read access. Use HTTPS, or HTTP on localhost,
 127.0.0.1 or [::1] for development. Supply the final address directly.
 The clients refuse redirects. Connecting never uploads or reconciles a
-roadmap. Compare and back up both histories before a team cutover.
+roadmap. [Compare and back up both histories](forge-and-sync.md#migrate-a-stopped-project) before a team cutover.
 
 Python and Rust share `connections.json` in the user configuration directory
 (`%APPDATA%/tidetable` on Windows). An absolute `TIDETABLE_CONFIG_HOME`

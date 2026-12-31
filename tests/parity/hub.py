@@ -283,6 +283,11 @@ def check_clients() -> None:
     from test_ownership import OwnershipTests
     from test_authorization import AuthorizationTests
     from multi_user.test_rollout import Rollout
+    from multi_user.test_migration import MigrationTests
+
+    class RustMigration(MigrationTests):
+        def server(self):
+            return server(self.root, True)
 
     class RustRollout(Rollout):
         def server(self):
@@ -334,6 +339,7 @@ def check_clients() -> None:
 
     suite = unittest.TestSuite(unittest.defaultTestLoader.loadTestsFromTestCase(cls)
                                for cls in (PythonClient, RustClient, RustOwnership, RustRollout))
+    suite.addTest(RustMigration("test_seed_restart_and_rollback"))
     # Run wire-level cases only. The other tests patch Python dispatch internals.
     for case in ("revoke_during_backlogged_replay", "replay_uses_registry_slug_even_if_log_has_a_slug",
                  "discovery_and_reads_are_filtered_before_loading", "effective_action_contract",

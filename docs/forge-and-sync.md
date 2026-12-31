@@ -73,6 +73,53 @@ project and stop dual entry after a deliberate cutover. Until then, keep
 this repo's local roadmap workflow. Avoid automatic bidirectional JSON merges.
 Two workers can otherwise both believe they acquired the same task.
 
+## Migrate a stopped project
+
+Use the Python operator CLI for either hub implementation. Run it as the
+hub file owner, with filesystem access to the trusted source and the exact
+registered `todo_path`. Check the registry and volume mounts first. The
+command works on files, ignores checkout links and does not contact a
+server. It does not migrate accounts, tokens or sessions.
+
+1. Pause local editors, runners, hub writers and the projector. Stop the
+   hub and keep other writers paused until verification. If moving between
+   machines, securely stage the source and its adjacent `.events.jsonl` and
+   `.conflicts.jsonl` together. Review the history and agent configuration
+   before making them available to project members.
+2. Preview with `tidetable migrate docs/todo.json projects/demo/todo.json`.
+   Check the absolute paths, project names, phase and task IDs, prerequisite
+   changes (local first), history counts, claims and file hashes. Repair
+   invalid data and finish, reset or let active leases expire before seeding.
+3. Supply the exact preview revision and a new private backup directory
+   outside Git. For example, in a shell with `REV` set to that revision:
+
+```bash
+tidetable migrate docs/todo.json projects/demo/todo.json --apply "$REV" --backup /private/demo-before
+```
+
+The command locks both roadmaps, validates them again and checks for
+changes to either file or log. It copies and verifies both sides before
+writing. A destination must be absent or a matching empty project with
+no history. To retain an existing hub, explicitly add `--keep-hub`. That
+backs up both sides without changing either. Reconcile divergent work
+manually, preview again and never merge owner labels into live claims.
+
+4. Start the hub with writers still paused. Check `list`, `history` and
+   `ready` using the intended identity. Connect each checkout, retire
+   independent local writers and resume work. Keep the backup private.
+5. On failure, stop the hub again. The same command with `--rollback`
+   instead of `--apply` and `--backup` restores the original hub files:
+
+```bash
+tidetable migrate docs/todo.json projects/demo/todo.json --rollback /private/demo-before
+```
+
+A write error triggers automatic recovery. After interruption the backup
+can recover a partial install. Each file must still match its before or
+seeded bytes. If the hub has newer work, preserve it and reconcile manually.
+The source is never rewritten. Disconnect linked clients before resuming
+local work.
+
 ## First experiment for Forgejo
 
 Add a **Tasks** repository tab using Forgejo's documented

@@ -53,6 +53,7 @@ and is never defaulted.
 | Command | What it does |
 |---------|--------------|
 | `--server URL connect PROJECT` | Verify an existing hub project and remember it for this checkout. |
+| `migrate SOURCE HUB_FILE` | [Preview a stopped cutover](docs/forge-and-sync.md#migrate-a-stopped-project) with the Python operator CLI. |
 | `connection` | Show the saved checkout source offline. |
 | `disconnect` | Forget the connection and leave both roadmaps intact. |
 | `validate <file>` | JSON Schema check **plus** semantic checks: duplicate IDs, dangling prerequisites, cycles (between tasks, phases or both), task/phase ID mismatches |

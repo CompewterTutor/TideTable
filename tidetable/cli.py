@@ -2477,7 +2477,8 @@ def build_parser() -> argparse.ArgumentParser:
                         "the registry, or $TK_SESSIONS_DB)")
     s.set_defaults(func=cmd_serve)
 
-    from tidetable import connection
+    from tidetable import connection, migrate
+    migrate.add_parser(sub)
     connect = sub.add_parser("connect", help="Link this checkout to an existing project with --server")
     connect.add_argument("project", help="Existing project slug")
     connect.set_defaults(func=connection.manage)
