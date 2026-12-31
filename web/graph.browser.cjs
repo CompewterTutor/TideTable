@@ -16,6 +16,7 @@ const path = require('node:path');
     .update(JSON.stringify(['tidepool:' + pool, 'org', 'one']))
     .digest('hex');
   const instance = 'https://forge.example';
+  const secret = crypto.randomBytes(32).toString('hex');
   fs.writeFileSync(
     file,
     JSON.stringify([
@@ -24,6 +25,7 @@ const path = require('node:path');
         name: 'pilot',
         instance,
         id: '42',
+        sync: { userId: '5', token: 'sync', secret },
         viewers: { [principal]: { userId: '5', token: 'fixture' } },
       },
     ]),
@@ -89,8 +91,10 @@ const path = require('node:path');
         must_change_password: false,
       });
     if (req.url.startsWith(instance + '/api/v1/')) {
-      assert.equal(req.headers.get('authorization'), 'token fixture');
-      if (revoked) return new Response(null, { status: 403 });
+      if (req.headers.get('authorization') === 'token sync' && req.url.includes('/issues?'))
+        return Response.json([]);
+      assert.ok(['token fixture', 'token sync'].includes(req.headers.get('authorization')));
+      if (revoked && req.headers.get('authorization') === 'token fixture') return new Response(null, { status: 403 });
       if (req.url.endsWith('/user')) return Response.json({ id: 5 });
       if (req.url.endsWith('/repositories/42'))
         return Response.json({ id: 42, private: true, full_name: 'team/demo' });
@@ -133,6 +137,18 @@ const path = require('node:path');
   });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const base = 'http://127.0.0.1:' + server.address().port;
+  const body = JSON.stringify({ repository: { id: 42 }, issue: { id: 77 } });
+  const hook = await raw(base + '/hooks/forgejo/demo/pilot', {
+    method: 'POST',
+    body,
+    headers: {
+      'content-type': 'application/json',
+      'x-forgejo-event': 'issues',
+      'x-forgejo-delivery': 'browser',
+      'x-forgejo-signature': crypto.createHmac('sha256', secret).update(body).digest('hex'),
+    },
+  });
+  assert.equal(hook.status, 202);
   const login = await raw(base + '/login/tidepool', {
     method: 'POST',
     headers: { origin, 'content-type': 'application/x-www-form-urlencoded' },

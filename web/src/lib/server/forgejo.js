@@ -1,3 +1,4 @@
+import { setTimeout as pause } from 'node:timers/promises';
 import { readFileSync } from 'node:fs';
 import { isAbsolute } from 'node:path';
 
@@ -11,7 +12,7 @@ export function forgejoRepositories(env) {
   return JSON.parse(readFileSync(file, 'utf8')).map((config) => forgejoRepository(config));
 }
 
-export function forgejoRepository({ project, name, id, instance, viewers }, request = fetch) {
+export function forgejoRepository({ project, name, id, instance, viewers, sync }, request = fetch) {
   if (
     !numeric(id) ||
     !instance.startsWith('https://') ||
@@ -24,9 +25,12 @@ export function forgejoRepository({ project, name, id, instance, viewers }, requ
   )
     throw Error('Invalid Forgejo configuration');
 
-  async function open(principal) {
-    if (!Object.hasOwn(viewers, principal)) return null;
-    const { userId, token } = viewers[principal];
+  if (sync && (!numeric(sync.userId) || typeof sync.token !== 'string' || !sync.token))
+    throw Error('Invalid Forgejo sync identity');
+  const viewer = (principal) => (Object.hasOwn(viewers, principal) ? viewers[principal] : null);
+  async function open(credentials) {
+    if (!credentials) return null;
+    const { userId, token } = credentials;
     async function get(path) {
       const response = await request(instance + '/api/v1/' + path, {
         headers: { Authorization: 'token ' + token, Accept: 'application/json' },
@@ -34,7 +38,16 @@ export function forgejoRepository({ project, name, id, instance, viewers }, requ
         signal: AbortSignal.timeout(5000),
         cache: 'no-store',
       });
-      if (!response.ok) throw Error('Forgejo read failed');
+      if (!response.ok) {
+        const error = Error('Forgejo read failed');
+        error.status = response.status;
+        const retry = response.headers.get('retry-after');
+        if (retry)
+          error.retryMs = /^\d+$/.test(retry)
+            ? Number(retry) * 1000
+            : Date.parse(retry) - Date.now();
+        throw error;
+      }
       return response.json();
     }
     if (!matches((await get('user')).id, userId)) return null;
@@ -76,27 +89,36 @@ export function forgejoRepository({ project, name, id, instance, viewers }, requ
     instance,
     id,
     name,
-    async read(principal, { number }) {
-      if (!numeric(number)) return null;
-      const api = await open(principal);
-      if (!api) return null;
-      const result = api.issue(await api.get(api.path + '/' + number));
-      return result?.number === number ? result : null;
-    },
-    async *issues(principal) {
-      const api = await open(principal);
-      if (!api) throw Error('No Forgejo access');
-      // A server can cap the page size. Only an empty page finishes the scan.
-      for (let page = 1; page <= 10000; page++) {
-        const rows = await api.get(api.path + '?type=issues&state=all&limit=50&page=' + page);
-        if (!Array.isArray(rows)) throw Error('Invalid Forgejo page');
-        if (!rows.length) return;
-        for (const row of rows) {
-          const result = api.issue(row);
-          if (result) yield result;
-        }
-      }
-      throw Error('Incomplete Forgejo scan');
+    read: (principal, ref) => read(viewer(principal), ref),
+    issues: (principal) => issues(viewer(principal)),
+    sync: sync && {
+      secret: sync.secret,
+      read: (ref) => read(sync, ref),
+      issues: () => issues(sync, true),
     },
   };
+
+  async function read(credentials, { number }) {
+    if (!numeric(number)) return null;
+    const api = await open(credentials);
+    if (!api) return null;
+    const result = api.issue(await api.get(api.path + '/' + number));
+    return result?.number === number ? result : null;
+  }
+  async function* issues(credentials, background = false) {
+    const api = await open(credentials);
+    if (!api) throw Error('No Forgejo access');
+    // A server can cap the page size. Only an empty page finishes the scan.
+    for (let page = 1; page <= 10000; page++) {
+      if (background && page > 1) await pause(1000);
+      const rows = await api.get(api.path + '?type=issues&state=all&limit=50&page=' + page);
+      if (!Array.isArray(rows)) throw Error('Invalid Forgejo page');
+      if (!rows.length) return;
+      for (const row of rows) {
+        const result = api.issue(row);
+        if (result) yield result;
+      }
+    }
+    throw Error('Incomplete Forgejo scan');
+  }
 }

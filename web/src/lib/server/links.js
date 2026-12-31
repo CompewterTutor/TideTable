@@ -10,12 +10,15 @@ export function issueLinks(db, repositories) {
   );
   CREATE INDEX IF NOT EXISTS links_by_task ON issue_links(project,task)`);
   const mappings = new Map();
+  const identities = new Set();
   for (const repo of repositories) {
     if (!repo.project || !repo.provider || !repo.id || !repo.name ||
         !repo.instance.startsWith('https://') || new URL(repo.instance).origin !== repo.instance ||
         typeof repo.read !== 'function') throw Error('Invalid issue mapping');
     const key = JSON.stringify([repo.project, repo.name]);
-    if (mappings.has(key)) throw Error('Ambiguous issue mapping');
+    const identity = JSON.stringify([repo.project, repo.provider, repo.instance, repo.id]);
+    if (mappings.has(key) || identities.has(identity)) throw Error('Ambiguous issue mapping');
+    identities.add(identity);
     mappings.set(key, repo);
   }
   const lookup = db.prepare('SELECT * FROM issue_links WHERE project=? AND task=? ORDER BY provider,instance,repository,issue');
@@ -86,7 +89,7 @@ export function issueLinks(db, repositories) {
         r.instance === row.instance && r.id === row.repository);
       if (!repo) continue;
       const issue = await resolve(repo, principal, { number: row.number, id: row.issue });
-      if (!issue) continue;
+      if (!issue || Date.parse(issue.revision) < Date.parse(row.revision)) continue;
       const key = [project, repo.provider, repo.instance, repo.id, row.issue];
       if (refresh.run(issue.number, issue.url, issue.revision, ...key, task, row.revision).changes)
         visible.push(issue);

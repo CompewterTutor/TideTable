@@ -1,5 +1,6 @@
 import { createHash, createHmac, randomUUID } from 'node:crypto';
 import { forgejoRepositories } from './forgejo.js';
+import { forgejoSync } from './reconcile.js';
 import { issueLinks } from './links.js';
 import { tidepoolConnector } from './tidepool.js';
 import { DatabaseSync } from 'node:sqlite';
@@ -59,10 +60,14 @@ export async function createDashboard(env, repositories = forgejoRepositories(en
   const auth = betterAuth(options);
   await auth.$context;
 
+  const sync = links && forgejoSync(database, repositories);
+  if (sync) setInterval(() => sync.tick().catch(() => console.warn('Forgejo queue unavailable')), 2000).unref();
+
   return async function handle({ event, resolve }) {
     const { url, request } = event;
     const path = url.pathname;
     if (url.origin !== origin) return new Response(null, { status: 403 });
+    if (sync && path.startsWith('/hooks/forgejo/')) return sync.receive(request, path);
     const headers = new Headers({ cookie: request.headers.get('cookie') || '' });
     const linkRoute = links && /^\/api\/([\w.-]+)\/links$/.exec(path);
     const signedPost = request.method === 'POST' &&

@@ -186,6 +186,45 @@ Single lookups use the issue number. The adapter also provides an iterator
 for reconciliation that reads all states until an empty page, filtering
 out pull requests even when the server includes them.
 
+## Optional Forgejo synchronization
+
+For a single dashboard process, add a `sync` property alongside `viewers`
+in a mapping and restart the dashboard. Use a dedicated read-only account
+with the same three read scopes, access only to the mapped repository and
+an independent random webhook secret of at least 32 characters per mapping.
+
+```json
+"sync": {
+  "userId": "12",
+  "token": "<background-read-token>",
+  "secret": "<unique-random-webhook-secret>"
+}
+```
+
+Create a [Forgejo webhook](https://forgejo.org/docs/latest/user/repository/webhooks/)
+for issue events with JSON POST to
+`https://dashboard.example/hooks/forgejo/demo/pilot`. Replace `demo` and
+`pilot` with the project slug and mapping alias. Set the matching secret
+in Forgejo. Keep the URL free of credentials. The handler verifies the
+signature over the original bytes and checks the repository ID. It accepts
+up to 512 KiB, queues the delivery in dashboard SQLite and remembers
+completed delivery IDs for seven days. A 202 means queued, a 204 means
+duplicate or ignored. Unauthenticated browser requests cannot read links
+through this endpoint.
+
+Once initialized, the dashboard checks the queue every two seconds. Each
+mapping scans linked repositories on startup and hourly, pausing a second
+between pages. Failed reads back off from five seconds to one hour and
+respect longer Retry-After delays. Check dashboard logs for deferred
+mappings and verify the token, repository ID and permissions. On restart
+pending deliveries resume and the first scan runs again. Remove `sync`
+and restart to disable the worker, then remove the webhook and revoke the
+background token. The viewer path still requires its own credentials.
+
+Only the observed revision, URL and number of existing links can change.
+Issue state and title come from a fresh viewer read. No agent receives
+the webhook payload and no hub mutation is performed.
+
 ## Planned Forgejo repository tab
 
 Add a **Tasks** repository tab using Forgejo's documented
