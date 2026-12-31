@@ -81,6 +81,10 @@ pub fn dispatch() -> Option<u8> {
         return None;
     }
     let slug = args.next().unwrap_or_default();
+    // An omitted project must not turn --offline into a request to a slug named "--offline".
+    if slug.starts_with('-') {
+        return result(Err("Specify the project slug before command options".into()));
+    }
     if explicit.is_none() && Path::new(slug).is_file() {
         return None;
     }

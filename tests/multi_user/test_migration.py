@@ -45,6 +45,13 @@ class MigrationTests(unittest.TestCase):
     def apply(self, revision, *args, **kwargs):
         return self.command("--apply", revision, "--backup", self.backup, *args, **kwargs)
 
+    def test_lock_names_cannot_be_roadmap_paths(self):
+        for suffix in (".lock", ".lock.guard"):
+            self.hub = Path(str(self.local) + suffix)
+            with patch.object(jsonio, "FileLock", side_effect=AssertionError("lock taken")):
+                self.command(error="separate physical")
+            self.assertFalse(self.hub.exists())
+
     def test_preview_and_stale_history(self):
         preview = self.command()
         self.assertFalse(self.hub.exists())

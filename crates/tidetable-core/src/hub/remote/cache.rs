@@ -26,16 +26,11 @@ fn prepare(file: &Path) -> ClientResult<()> {
     builder.create(dir).map_err(|e| e.to_string())?;
     #[cfg(unix)]
     {
-        use std::os::unix::fs::PermissionsExt;
-        if dir
-            .metadata()
-            .map_err(|e| e.to_string())?
-            .permissions()
-            .mode()
-            & 0o077
-            != 0
-        {
-            return Err("Graph storage must be private (0700)".into());
+        use std::os::unix::fs::MetadataExt;
+        let metadata = dir.metadata().map_err(|e| e.to_string())?;
+        // SAFETY: geteuid takes no arguments and has no failure case.
+        if metadata.mode() & 0o077 != 0 || metadata.uid() != unsafe { libc::geteuid() } {
+            return Err("Graph storage must be owned by you and private (0700)".into());
         }
     }
     if dir
@@ -83,7 +78,10 @@ pub(super) fn show(file: &Path) -> ClientResult<()> {
     prepare(file)?;
     let mut data =
         read_json(file).map_err(|_| "No offline graph. Run graph --cache online first")?;
-    if !data["graph"]["phases"].is_array() || !data["refreshed_at"].is_string() {
+    if !data["graph"]["revision"].is_u64()
+        || !data["graph"]["phases"].is_array()
+        || !data["refreshed_at"].is_string()
+    {
         return Err("Invalid offline graph".into());
     }
     data["graph"]["stale"] = true.into();

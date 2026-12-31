@@ -54,9 +54,14 @@ def denied(server, path, token, status):
                 raise ValueError("Cannot clear denied graph cache") from exc
 
 
+def valid_graph(graph):
+    return (isinstance(graph, dict) and type(graph.get("revision")) is int
+            and graph["revision"] >= 0 and isinstance(graph.get("phases"), list))
+
+
 def refresh(server, slug, token, graph, enable=False):
     path = cache(server, slug, token)
-    if type(graph.get("revision")) is not int or not isinstance(graph.get("phases"), list):
+    if not valid_graph(graph):
         raise ValueError("Invalid graph response")
     if not enable and (not token or not path.exists()):
         return
@@ -125,6 +130,8 @@ def run(args):
             if path.is_symlink() or not path.is_file():
                 raise ValueError("No offline graph. Run graph --cache online first")
             data = json.loads(path.read_bytes())
+            if not valid_graph(data["graph"]) or not isinstance(data["refreshed_at"], str):
+                raise ValueError("Invalid offline graph. Refresh it online")
             result = {**data["graph"], "stale": True, "refreshed_at": data["refreshed_at"]}
         else:
             status, graph = remote.request(server, "GET", f"/api/{slug}/graph", {}, token)

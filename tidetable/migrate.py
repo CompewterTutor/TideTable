@@ -185,6 +185,9 @@ def migrate(args: Namespace) -> dict:
         raise ValueError("Use --apply REVISION with --backup NEW_DIR, optionally --keep-hub")
     paths = [p.parent.resolve() / p.name for p in (args.source, args.destination)]
     targets = [target for path in paths for target in files(path).values()]
+    # A lock or its deletion guard must never double as roadmap data. Check
+    # before taking either lock, since acquisition may reclaim stale files.
+    targets.extend(Path(str(path) + suffix) for path in paths for suffix in (".lock", ".lock.guard"))
     identities = [p.stat() for p in targets if p.exists()]
     if (len(set(targets)) != len(targets) or any(p.is_symlink() for p in targets)
             or len({(s.st_dev, s.st_ino) for s in identities}) != len(identities)):

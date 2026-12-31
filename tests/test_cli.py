@@ -2688,6 +2688,11 @@ class TestRemoteClient(unittest.TestCase):
                                 env=dict(os.environ, PYTHONPATH=str(REPO_ROOT), TIDETABLE_TOKEN=self.TOKEN),
                                 timeout=10, capture_output=True)
         self.assertNotEqual(result.returncode, 0)
+        for flag in ("--offline", "--logout"):
+            result = subprocess.run([*command, "--server", url, "graph", flag], cwd=root,
+                                    env=dict(os.environ, PYTHONPATH=str(REPO_ROOT), TIDETABLE_TOKEN=self.TOKEN),
+                                    timeout=10, capture_output=True)
+            self.assertNotEqual(result.returncode, 0)
         self.assertEqual(hits, ["/api/demo/list"])
 
     def test_checkout_connection(self):
@@ -2754,6 +2759,10 @@ class TestRemoteClient(unittest.TestCase):
         stale = invoke("graph", "--offline", exe=py)
         self.assertTrue(stale["stale"])
         self.assertTrue(stale["refreshed_at"])
+        cache, = (home / "private-graphs").glob("*.cache")
+        cache.write_text('{"graph":{"phases":[]},"refreshed_at":"invalid"}')
+        invoke("graph", "--offline", fail=True)
+        invoke("graph", "--cache")
         self.assertEqual(stale["phases"], cached["phases"])
         invoke("graph", "--offline", fail=True, TIDETABLE_TOKEN="other")
         invoke("--server", self.url, "graph", "other", "--offline", fail=True)
