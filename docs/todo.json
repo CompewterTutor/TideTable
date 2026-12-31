@@ -1543,7 +1543,7 @@
         {
           "id": "6.1.8",
           "title": "Install the Forgejo repository Tasks tab",
-          "status": "pending",
+          "status": "done",
           "goal": "Provide a removable template bundle linking to the authenticated graph and a README fallback.",
           "touches": [
             "integrations/forgejo",
@@ -1559,7 +1559,10 @@
           "complexity": "High",
           "agent": "pro_dev_agent",
           "created_at": "2026-12-31T08:09:38Z",
-          "updated_at": "2026-12-31T08:09:38Z"
+          "updated_at": "2026-12-31T08:56:52Z",
+          "started_at": "2026-12-31T08:54:12Z",
+          "changelog": "install removable Forgejo Tasks tabs by repository ID",
+          "completed_at": "2026-12-31T08:56:52Z"
         },
         {
           "id": "6.1.9",

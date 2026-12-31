@@ -225,29 +225,47 @@ Only the observed revision, URL and number of existing links can change.
 Issue state and title come from a fresh viewer read. No agent receives
 the webhook payload and no hub mutation is performed.
 
-## Planned Forgejo repository tab
+## Install the Forgejo Tasks tab
 
-Add a **Tasks** repository tab using Forgejo's documented
-[`extra_tabs.tmpl` customization](https://forgejo.org/docs/latest/contributor/customization/).
-A small installation bundle can add a link to a read-only TideTable graph.
-If the host does not permit templates, put the same link in the README.
-This is a server customization plus a TideTable page. A native plugin API
-is unnecessary for the experiment. Check the installed Forgejo version and
-test upgrades because [templates can change](https://forgejo.org/docs/latest/admin/advanced/customization/).
+The [installer](../integrations/forgejo/tasks_tab.py) manages Forgejo's
+[custom repository tabs](https://forgejo.org/docs/latest/contributor/customization/).
+Use Python 3.9 or newer on the host with the custom directory mounted.
+Confirm `forgejo --version` and the `CustomPath` printed at startup.
+The installer takes the version you supply and accepts 17.0.x. Installation,
+mapping changes and removal were exercised on a disposable 17.0.5 instance.
 
-- Resolve the repository through a configured mapping. Sign in to TideTable
-  and check the current project grant. Forge access alone grants no hub access.
-  No token in the link, template, browser storage or Git.
-- Group tasks by phase. Draw prerequisite → dependent edges and distinct
-  phase dependencies. Select a task to highlight blockers, downstream tasks
-  and linked issues. Include a keyboard-accessible list and text status.
-  Show readiness from TideTable. Parallel groups are labels only.
-- Use the existing permission-checked graph response through the dashboard
-  proxy. [List omits edges](../tidetable/cli.py) and per-task dependency
-  requests can observe different revisions. Use the existing DAG helpers. Recheck grants on refresh,
-  clear results on denial and refresh after relevant events.
-- First demo: one private repository, two phases, a blocked task, a linked
-  issue and a viewer losing membership while the tab is open.
+Pass the numeric Forgejo repository ID and TideTable project slug for
+each repository. Verify the ID against the target instance before installing.
+Use the dashboard origin alone, without credentials or a trailing slash.
+Anyone able to see a mapped repository header can see this origin and slug.
+The dashboard independently requires sign-in and an active project grant.
+
+```bash
+python integrations/forgejo/tasks_tab.py install --custom /data/gitea --version 17.0.5 --dashboard https://dashboard.example --map 42=demo --map 57=tools
+```
+
+Restart Forgejo. Open repository 42 and check that **Tasks** leads to
+`/p/demo/graph`. Verify that another, unmapped repository has no tab.
+The link works independently of issue synchronization. A repository rename
+keeps the same ID. Review mappings after a transfer or restore.
+
+For updates, rerun install with the complete mapping list. Omitted mappings
+disappear. The installer owns only `templates/custom/extra_tabs.tmpl` and
+refuses to replace or remove an existing unmanaged or edited file. Preserve
+local customizations and merge manually if necessary. Before upgrading
+Forgejo outside the supported series, remove the managed tab and test the
+new repository header in staging. Restart after replacing or removing it.
+
+```bash
+python integrations/forgejo/tasks_tab.py remove --custom /data/gitea
+```
+
+On unsupported versions or hosts without template access, add this to the
+repository README instead. Delete the line to remove the link.
+
+```markdown
+[Tasks](https://dashboard.example/p/demo/graph)
+```
 
 ## Issue adapters
 
@@ -310,5 +328,4 @@ several tasks or reopen work that was deliberately retired.
 
 - Does Git need a milestone snapshot, or would a dashboard link suffice?
 - Should a later release offer reviewed task creation from a selected label?
-- Can we install a Forgejo repository tab on the target instance, and which
-  tracker do Bitbucket users actually use?
+- Which tracker do Bitbucket users actually use?
