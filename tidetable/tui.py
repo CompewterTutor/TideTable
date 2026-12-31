@@ -8,7 +8,7 @@ from PATH.
 
 Hub mode resolves the project slug inside the binary, in this order: the positional
 argument, `$TIDETABLE_PROJECT`, a `slug` key in the nearest `.tidetable/config.json`, then
-a project picker. This launcher forwards arguments untouched and never guesses a slug.
+a project picker. For a linked checkout, the CLI passes the saved server and project explicitly.
 """
 
 from __future__ import annotations

@@ -4,6 +4,7 @@ use crate::{events::env_get, mutations::add, sys};
 use clap::{Arg, ArgAction, Command};
 use std::time::Duration;
 use url::Url;
+mod connection;
 type ClientResult<T> = Result<T, String>;
 
 pub fn dispatch() -> Option<u8> {
@@ -27,6 +28,53 @@ pub fn dispatch() -> Option<u8> {
         }
     };
     let inherited = env_get("SERVER").unwrap_or_default();
+    let bearer = token
+        .map(String::from)
+        .or_else(|| env_get("TOKEN"))
+        .unwrap_or_default();
+    let result = |r: ClientResult<u8>| {
+        Some(r.unwrap_or_else(|e| {
+            eprintln!("Error: {e}");
+            1
+        }))
+    };
+    if matches!(verb, "connect" | "connection" | "disconnect") {
+        return result(connection::manage(
+            verb,
+            explicit,
+            args.collect(),
+            bearer.trim(),
+        ));
+    }
+    if explicit.is_none() {
+        match connection::saved() {
+            Err(e) => return result(Err(e)),
+            Ok(Some((server, project))) => {
+                if !inherited.trim().is_empty() && inherited.trim().trim_end_matches('/') != server
+                {
+                    return result(Err("Linked hub differs from TIDETABLE_SERVER. Specify --server and project or --local".into()));
+                }
+                if matches!(verb, "convert" | "release") {
+                    return result(Err("Use --local for a local command".into()));
+                }
+                let &v = READS
+                    .iter()
+                    .chain(WRITES)
+                    .find(|&&s| s == verb && !matches!(s, "heartbeat" | "base" | "sessions"))?;
+                let mut rest: Vec<_> = args.collect();
+                if rest.first() == Some(&project.as_str())
+                    && options(v)
+                        .try_get_matches_from(std::iter::once(v).chain(rest.iter().copied()))
+                        .is_err()
+                {
+                    rest.remove(0);
+                }
+                eprintln!("Using hub {server} ({project})");
+                return result(run(&server, bearer.trim(), &project, v, rest));
+            }
+            Ok(None) => {}
+        }
+    }
     let base = explicit.unwrap_or(&inherited).trim().trim_end_matches('/');
     if base.is_empty() {
         return None;
@@ -43,16 +91,7 @@ pub fn dispatch() -> Option<u8> {
         .iter()
         .chain(WRITES)
         .find(|&&s| s == verb && !matches!(s, "heartbeat" | "base" | "sessions"))?;
-    let token = token
-        .map(String::from)
-        .or_else(|| env_get("TOKEN"))
-        .unwrap_or_default();
-    Some(
-        run(base, token.trim(), slug, v, args.collect()).unwrap_or_else(|e| {
-            eprintln!("Error: {e}");
-            1
-        }),
-    )
+    result(run(base, bearer.trim(), slug, v, args.collect()))
 }
 
 fn options(v: &'static str) -> Command {

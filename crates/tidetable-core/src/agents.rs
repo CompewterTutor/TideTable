@@ -220,9 +220,9 @@ fn parse_complexity_range(spec: &str) -> Vec<&'static str> {
 }
 
 /// The per-machine config file. `$TIDETABLE_CONFIG_HOME` overrides everything.
-fn user_config_path() -> PathBuf {
+pub(crate) fn user_config_dir() -> PathBuf {
     if let Some(home) = env_get("CONFIG_HOME").filter(|v| !v.is_empty()) {
-        return Path::new(&home).join(CONFIG_FILENAME);
+        return PathBuf::from(home);
     }
     let var = |name| std::env::var_os(name).filter(|v| !v.is_empty());
     let base = var("APPDATA")
@@ -233,7 +233,16 @@ fn user_config_path() -> PathBuf {
             let home = var(if cfg!(windows) { "USERPROFILE" } else { "HOME" });
             PathBuf::from(home.unwrap_or_default()).join(".config")
         });
-    let current = base.join("tidetable").join(CONFIG_FILENAME);
+    base.join("tidetable")
+}
+
+fn user_config_path() -> PathBuf {
+    let directory = user_config_dir();
+    let current = directory.join(CONFIG_FILENAME);
+    if env_get("CONFIG_HOME").is_some_and(|home| !home.is_empty()) {
+        return current;
+    }
+    let base = directory.parent().unwrap_or(Path::new("."));
     let legacy = base.join("taskerkeeper").join(CONFIG_FILENAME);
     // A pre-rename config keeps applying until the new file exists.
     if legacy.is_file() && !current.is_file() {

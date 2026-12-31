@@ -40,7 +40,11 @@ Without installing, `python -m tidetable <command>` and `python scripts/tidetabl
 
 ## Commands
 
-The todo file is optional on every command. Leave it out and TideTable uses the
+In a [linked checkout](docs/integration-guide.md#connect-a-checkout), omit
+the file to work on the saved hub project. Use `--local` for the separate
+checkout file.
+
+For local work the todo file is optional on roadmap commands. Leave it out and TideTable uses the
 `todo*.json` in the first of `.`, `docs/`, `.tidetable/` that has one. Several
 files in that directory is an error (name one); none found asks on a terminal
 and errors when there is none. With `--server` the argument is the project slug
@@ -48,6 +52,9 @@ and is never defaulted.
 
 | Command | What it does |
 |---------|--------------|
+| `--server URL connect PROJECT` | Verify an existing hub project and remember it for this checkout. |
+| `connection` | Show the saved checkout source offline. |
+| `disconnect` | Forget the connection and leave both roadmaps intact. |
 | `validate <file>` | JSON Schema check **plus** semantic checks: duplicate IDs, dangling prerequisites, cycles (between tasks, phases or both), task/phase ID mismatches |
 | `ready <file>` | Every task that can start right now. `--disjoint` narrows it to a set whose owned paths do not collide — the list that is actually safe to fan out |
 | `next <file>` | The single task to pick up. Resumes an `in_progress` task the caller may claim, else the first ready task in scheduling order |

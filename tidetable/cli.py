@@ -2210,7 +2210,7 @@ def cmd_serve(args) -> int:
 
 
 TODO_SEARCH_DIRS = (".", "docs", ".tidetable")
-TODO_FILE_HELP = ("Path to todo JSON file (default: the todo*.json found in ., docs/ "
+TODO_FILE_HELP = ("Path to todo JSON file (default: linked project or todo*.json found in ., docs/ "
                   "or .tidetable/, first directory wins)")
 
 
@@ -2271,7 +2271,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--token", metavar="TOKEN",
                         help="Bearer token for --server (default: $TIDETABLE_TOKEN)")
     parser.add_argument("--local", action="store_true",
-                        help="Ignore $TIDETABLE_SERVER and use local files")
+                        help="Ignore checkout links and $TIDETABLE_SERVER and use local files")
     sub = parser.add_subparsers(dest="command", required=True)
 
     def add_command(name, help_text, *, task_id=False, json_out=False):
@@ -2477,6 +2477,12 @@ def build_parser() -> argparse.ArgumentParser:
                         "the registry, or $TK_SESSIONS_DB)")
     s.set_defaults(func=cmd_serve)
 
+    from tidetable import connection
+    connect = sub.add_parser("connect", help="Link this checkout to an existing project with --server")
+    connect.add_argument("project", help="Existing project slug")
+    connect.set_defaults(func=connection.manage)
+    sub.add_parser("connection", help="Show the saved checkout source").set_defaults(func=connection.manage)
+    sub.add_parser("disconnect", help="Forget the checkout link without changing data").set_defaults(func=connection.manage)
     build_agents_parser(sub)
     from tidetable import tkrun
     tkrun.add_parser(sub)
@@ -2539,7 +2545,8 @@ def build_agents_parser(sub) -> None:
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
-        from tidetable import remote
+        from tidetable import connection, remote
+        connection.apply(args)
         refusal = remote.reject_if_local_only(args) or resolve_default_todo(args)
         if refusal:
             print(f"Error: {refusal}")

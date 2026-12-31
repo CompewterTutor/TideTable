@@ -2407,7 +2407,7 @@ def cmd_adjudicate(args) -> int:
         return 1
     runner = Runner(todo=Path(args.todo_file).resolve(), root=root, cfg=cfg,
                     date=datetime.now().strftime("%Y-%m-%d"), deadline=datetime.now())
-    v = runner.adjudicate(args.command)
+    v = runner.adjudicate(args.shell_command)
     print(json.dumps(v))
     return 0
 
@@ -2637,7 +2637,7 @@ def _add_runner_verbs(inner) -> None:
 
     adj = inner.add_parser("adjudicate", help="Ask the decision model about one command (no run)")
     adj.add_argument("todo_file", nargs="?", help="Path to todo JSON file (locates the repo/config)")
-    adj.add_argument("command", help="The shell command to judge")
+    adj.add_argument("shell_command", metavar="command", help="The shell command to judge")
     adj.add_argument("--repo", metavar="PATH",
                      help="With a hub (--server): the git checkout to work in (default: cwd)")
     adj.set_defaults(func=cmd_adjudicate)

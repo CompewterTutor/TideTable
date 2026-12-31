@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `tidetable --server URL connect PROJECT` saves a verified checkout default
+  for Python and Rust. Inspect it with `connection` and remove it with
+  `disconnect`. Use `--local` for local files in a linked checkout.
+
 ### Fixed
 
 - Rust hub streams recheck access before each event, including during a

@@ -14,6 +14,47 @@ A registered hub file and a local checkout do not automatically sync.
 See [roadmaps, issue links and the proposed Forgejo graph](forge-and-sync.md)
 for the current file layout and discussion of future options.
 
+### Connect a checkout
+
+Choose a hub where the intended roadmap already exists. Supply
+`TIDETABLE_TOKEN` through your secret manager. From the Git worktree run
+
+```bash
+tidetable --server https://hub.example connect demo
+tidetable connection
+tidetable ready --json
+tidetable start 1.0.1
+tidetable done 1.0.1 --changelog "Document the build"
+tidetable --local list docs/todo.json --json
+tidetable disconnect
+```
+
+Connect verifies project read access. Use HTTPS, or HTTP on localhost,
+127.0.0.1 or [::1] for development. Supply the final address directly.
+The clients refuse redirects. Connecting never uploads or reconciles a
+roadmap. Compare and back up both histories before a team cutover.
+
+Python and Rust share `connections.json` in the user configuration directory
+(`%APPDATA%/tidetable` on Windows). An absolute `TIDETABLE_CONFIG_HOME`
+outside the checkout overrides it. The map holds the resolved checkout
+path, server URL and slug. Credentials stay separate. The nearest directory
+with a `.git` entry identifies the checkout. Nested repositories and sibling
+worktrees opt in separately. Disconnect before moving or reusing a checkout
+path or changing its destination.
+
+- Omit the target for the linked project. Python's `tidetable tui` and
+  `tidetable run` use the link too. A runner with `--repo` looks there.
+  The standalone TUI keeps its own configuration.
+- Use `--local` for local files or `--server URL` and a slug for a one-off
+  remote command. A conflicting inherited server stops implicit routing.
+  Unlinked checkouts retain existing environment and file discovery rules.
+- A failed request leaves the local roadmap alone. Restore access and read
+  fresh state before retrying. Disconnect works offline and removes only
+  the saved default. It does not revoke credentials or update the local
+  file. Existing shell variables still apply afterward.
+
+### Explicit remote commands
+
 Point any machine at a `tidetable serve` hub; the todo file stays on the hub and
 the `todo_file` argument becomes the project slug:
 

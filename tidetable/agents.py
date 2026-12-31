@@ -147,15 +147,15 @@ LEGACY_REPO_CONFIG_DIR = ".taskerkeeper"
 # ---------------------------------------------------------------------------
 
 
-def user_config_path() -> Path:
-    """The per-machine config file.
+def user_config_dir() -> Path:
+    """The per-machine config directory.
 
     `TIDETABLE_CONFIG_HOME` overrides everything, which is also what the tests
     use to stay out of the real home directory.
     """
     override = env_get("CONFIG_HOME")
     if override:
-        return Path(override) / CONFIG_FILENAME
+        return Path(override)
 
     base = None
     if os.name == "nt":
@@ -166,7 +166,15 @@ def user_config_path() -> Path:
         xdg = os.environ.get("XDG_CONFIG_HOME")
         base = Path(xdg) if xdg else Path.home() / ".config"
 
-    current = base / "tidetable" / CONFIG_FILENAME
+    return base / "tidetable"
+
+
+def user_config_path() -> Path:
+    directory = user_config_dir()
+    current = directory / CONFIG_FILENAME
+    if env_get("CONFIG_HOME"):
+        return current
+    base = directory.parent
     legacy = base / "taskerkeeper" / CONFIG_FILENAME
     # A pre-rename config keeps applying until the new file exists.
     return legacy if legacy.is_file() and not current.is_file() else current

@@ -15,6 +15,7 @@ import io
 import json
 import os
 import socket
+import sys
 import subprocess
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
@@ -2650,6 +2651,117 @@ class TestRemoteClient(unittest.TestCase):
         patcher = mock.patch.dict(os.environ, {"TK_API_TOKEN": self.TOKEN})
         patcher.start()
         self.addCleanup(patcher.stop)
+
+    connection_exe = None
+
+    def test_checkout_connection_refuses_redirects(self):
+        import threading
+        from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+        hits = []
+
+        class Redirect(BaseHTTPRequestHandler):
+            def do_GET(handler):
+                hits.append(handler.path)
+                if handler.path == "/next":
+                    handler.send_response(200)
+                    handler.end_headers()
+                    handler.wfile.write(b'{"phases":[]}')
+                else:
+                    handler.send_response(302)
+                    handler.send_header("Location", "/next")
+                    handler.end_headers()
+
+            def log_message(self, *args):
+                pass
+
+        root = Path(self.tmp.name)
+        (root / ".git").mkdir()
+        server = ThreadingHTTPServer(("127.0.0.1", 0), Redirect)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        command = [self.connection_exe] if self.connection_exe else [sys.executable, "-B", "-m", "tidetable"]
+        url = "http://127.0.0.1:%d" % server.server_port
+        result = subprocess.run([*command, "--server", url, "connect", "demo"], cwd=root,
+                                env=dict(os.environ, PYTHONPATH=str(REPO_ROOT), TIDETABLE_TOKEN=self.TOKEN),
+                                timeout=10, capture_output=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(hits, ["/api/demo/list"])
+
+    def test_checkout_connection(self):
+        base = Path(self.tmp.name)
+        repo = base / "checkout"
+        child = repo / "nested"
+        child.mkdir(parents=True)
+        (repo / ".git").mkdir()
+        (repo / ".tidetable").mkdir()
+        (repo / ".tidetable/config.json").write_text(
+            '{"server":"https://untrusted.invalid","slug":"other"}')
+        other = base / "worktree"
+        other.mkdir()
+        (other / ".git").write_text("gitdir: ../checkout/.git/worktrees/other")
+        local = child / "todo.json"
+        initial = json.dumps(todo(phase("9", task("9.1"))))
+        local.write_text(initial)
+        home = base / "config"
+        py = [sys.executable, "-B", "-m", "tidetable"]
+        tool = [self.connection_exe] if self.connection_exe else py
+
+        def invoke(*args, cwd=child, exe=tool, fail=False, **env):
+            cfg = dict(os.environ, PYTHONPATH=str(REPO_ROOT), TIDETABLE_CONFIG_HOME=str(home),
+                       TIDETABLE_TOKEN=self.TOKEN)
+            cfg.update(env)
+            result = subprocess.run([*exe, *args], cwd=cwd, env=cfg, timeout=12,
+                                    capture_output=True, encoding="utf-8")
+            self.assertEqual(result.returncode != 0, fail, (args, result.stdout, result.stderr))
+            if not fail:
+                return json.loads(result.stdout)
+
+        self.assertEqual(invoke("connection")["source"], "local")
+        invoke("connect", "demo", fail=True, TIDETABLE_SERVER=self.url)
+        invoke("--server", "http://remote.invalid", "connect", "demo", fail=True)
+        invoke("--server", self.url, "connect", "demo", fail=True, TIDETABLE_TOKEN="bad")
+        self.assertFalse((home / "connections.json").exists())
+        link = invoke("--server", self.url, "connect", "demo", cwd=repo)
+        self.assertEqual(link["project"], "demo")
+        self.assertEqual(invoke("connection", exe=py), link)
+        from tidetable import connection
+        with mock.patch.dict(os.environ, TIDETABLE_CONFIG_HOME=str(home)), \
+                mock.patch.object(connection, "checkout", return_value=repo.resolve()):
+            tui = cli.build_parser().parse_args(["tui", "--", "--read-only"])
+            connection.apply(tui)
+            self.assertEqual(tui.tui_args[:3], ["--server", self.url, "demo"])
+            runner = cli.build_parser().parse_args(["run", "--repo", str(repo)])
+            connection.apply(runner)
+            self.assertEqual((runner.server, runner.todo_file), (self.url, "demo"))
+            judge = cli.build_parser().parse_args(["adjudicate", "start"])
+            connection.apply(judge)
+            self.assertEqual((judge.command, judge.shell_command, judge.todo_file),
+                             ("adjudicate", "start", "demo"))
+        self.assertEqual(invoke("connection", cwd=other)["source"], "local")
+        self.assertEqual(invoke("list", "--json")["phases"][0]["id"], "1.0")
+        self.assertEqual(invoke("--local", "list", "todo.json", "--json")["phases"][0]["id"], "9")
+        invoke("list", "todo.json", "--json", fail=True)
+        invoke("start", "9.1", fail=True, TIDETABLE_TOKEN="bad")
+        invoke("list", fail=True, TIDETABLE_SERVER="https://untrusted.invalid")
+        invoke("--server", self.url, "list", "demo", "--json", TIDETABLE_SERVER="https://untrusted.invalid")
+        invoke("--server", self.url, "connect", "other", fail=True)
+        invoke("start", "1.0.1", "--owner", "test")
+        invoke("done", "1.0.1", "--owner", "test", exe=py)
+        invoke("disconnect")
+        self.assertEqual(invoke("connection", exe=py)["source"], "local")
+        invoke("--server", self.url, "connect", "demo", exe=py)
+        self.assertEqual(invoke("connection"), link)
+        store = home / "connections.json"
+        self.assertNotIn(self.TOKEN, store.read_text())
+        with socket.socket() as offline:
+            offline.bind(("127.0.0.1", 0))
+            store.write_text(store.read_text().replace(self.url, "http://127.0.0.1:%d" % offline.getsockname()[1]))
+            invoke("start", "9.1", fail=True)
+        store.write_text("{")
+        invoke("start", "9.1", fail=True)
+        self.assertEqual(local.read_text(), initial)
 
     def run_cli(self, *argv: str, token: str | None = None, server: str | None = None):
         head = ["--server", server or self.url]

@@ -324,6 +324,8 @@ def check_clients() -> None:
             self.url = f"http://127.0.0.1:{port}"
 
     class RustClient(PythonClient):
+        connection_exe = RUST
+
         def run_cli(self, *argv: str, token: str | None = None, server: str | None = None):
             cmd = [RUST, "--server", server or self.url, *argv]
             result = subprocess.run(cmd, capture_output=True, encoding="utf8", timeout=12,

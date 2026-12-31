@@ -20,6 +20,10 @@ another worker's claim. Only a Maintainer can recover it with
 `reset --force --reason "Worker retired"` against the observed event base.
 Local files retain label-based claims.
 
+In a Git checkout, `tidetable connection` shows any saved hub default.
+Only connect to a trusted URL and existing project chosen by the user.
+Use `--local` for local files. Linking does not copy roadmap data.
+
 Use `tidetable` in scripts. The Python CLI also installs the alias `tt`, so
 `tt run` is shorthand for `tidetable run`. A development build whose
 `--version` ends in `(rust)` supports explicit local paths, `serve` and

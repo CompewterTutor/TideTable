@@ -242,6 +242,11 @@ def fetch_base(base_url: str, slug: str, bearer: str) -> int:
     return payload["base"]
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
 def request(base: str, method: str, path: str, body: dict, bearer: str,
             timeout: int = DEFAULT_TIMEOUT) -> tuple[int, dict]:
     """One HTTP round trip. Returns (status, decoded JSON object)."""
@@ -254,10 +259,13 @@ def request(base: str, method: str, path: str, body: dict, bearer: str,
         headers["Content-Type"] = "application/json"
     req = urllib.request.Request(base + path, data=data, headers=headers, method=method)
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
+        with urllib.request.build_opener(_NoRedirect).open(req, timeout=timeout) as resp:
             status, raw = resp.status, resp.read()
     except urllib.error.HTTPError as e:
-        status, raw = e.code, e.read()
+        with e:
+            status, raw = e.code, e.read()
+        if 300 <= status < 400:
+            raise RemoteError("Hub redirected. Use its final URL explicitly.") from None
     except (urllib.error.URLError, OSError) as e:
         reason = getattr(e, "reason", e)
         raise RemoteError(f"cannot reach {base}: {reason}") from e

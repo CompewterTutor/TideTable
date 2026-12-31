@@ -30,7 +30,9 @@ and the hub's event transaction.
 | `tidetable --server https://hub.example ready tidetable` and remote task commands | The registered hub file. The client sends a slug and receives JSON. |
 | `tidetable --server https://hub.example run tidetable --repo .` | The hub manages task state. The runner works on code in Git and leaves the checkout's roadmap alone. |
 
-An explicit local file wins over an inherited `TIDETABLE_SERVER`. Use explicit
+[Connect a checkout](integration-guide.md#connect-a-checkout) to use its
+hub project by default. Use `--local` for a linked checkout's local file.
+In unlinked checkouts an explicit local file wins over an inherited `TIDETABLE_SERVER`. Use explicit
 `--server` and a slug for hub work. The [remote client](../tidetable/remote.py)
 does not merge files. The [projector](../tidetable/projector.py) copies data
 from the hub to a read model. Events notify subscribers and support replay.
@@ -42,15 +44,14 @@ Neither reconstructs or updates a developer's local roadmap.
 they do today. For a shared project, use the hub for live work. Keep the Git
 copy as a generated, reviewable snapshot only if the team needs one.
 
-1. **Connect once.** Show a comparison of project identity, task IDs, phase
+1. **Plan the migration (6.1.3).** Show a comparison of project identity, task IDs, phase
    dependencies, conflicts and active claims. If both sides have history,
    resolve differences explicitly before cutover. Back up both, pause writes,
    validate and seed an empty hub once. Never replace a populated hub on link.
-2. **Remember the project.** Reuse the TUI's `.tidetable/config.json` slug
-   convention. Store credentials outside Git. Binding a server and making
-   bare CLI commands use that binding would be new functionality. Require
-   trusted machine configuration before sending a token to a server. Keep
-   `--local` explicit and show which source is active.
+2. **Remember the project.** Use `tidetable --server URL connect PROJECT`.
+   Each user trusts the destination on their own machine. The checkout
+   cannot supply a server through its own configuration. Inspect the saved
+   default with `tidetable connection`.
 3. **Work online.** Have the CLI, graph, runner and dashboard read the same
    project. Use existing hub verbs with stale-write checks where supported.
    An event triggers a refresh. After reconnection fetch fresh state. Never

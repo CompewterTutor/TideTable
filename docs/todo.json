@@ -1365,7 +1365,7 @@
         {
           "id": "6.1.2",
           "title": "Connect a checkout to a trusted hub project",
-          "status": "pending",
+          "status": "done",
           "goal": "Opt in once per checkout to an existing hub project. Keep local and Git workflows available without automatic file sync.",
           "touches": [
             "tidetable/cli.py",
@@ -1383,7 +1383,10 @@
           "complexity": "High",
           "agent": "pro_dev_agent",
           "created_at": "2026-12-31T02:00:55Z",
-          "updated_at": "2026-12-31T08:09:38Z"
+          "updated_at": "2026-12-31T08:19:32Z",
+          "started_at": "2026-12-31T08:10:05Z",
+          "changelog": "Connect Git checkouts to verified hub projects with shared Python and Rust defaults, explicit overrides and offline disconnect",
+          "completed_at": "2026-12-31T08:19:32Z"
         },
         {
           "id": "6.1.3",
