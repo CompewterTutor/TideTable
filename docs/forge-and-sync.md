@@ -1,17 +1,9 @@
 # Forge issues, task graphs and local roadmaps
 
-Design for [phase 6.1](todo.json). The dashboard graph and opt-in Forgejo reader are available.
-Private snapshots are opt-in. No external accounts are connected by default.
-
-## Delivery order
-
-Task IDs stay stable when the plan moves. Start with 6.1.2, the checkout
-connection to an existing hub. Handle migration separately in 6.1.3.
-Add the authenticated graph API and dashboard in 6.1.4 and 6.1.5, then
-define connector storage and permissions in 6.1.6. The original Forgejo
-pilot keeps ID 6.1.1. Follow it with reconciliation (6.1.7) and repository
-installation (6.1.8). Offline reads and snapshots (6.1.9) can proceed after
-migration. Finish with a joint rollout and recovery rehearsal (6.1.10).
+[Phase 6.1](todo.json) connects a checkout to a hub and lets a dashboard
+viewer follow a task to a private Forgejo issue. Offline copies, snapshots
+and Forgejo access are opt-in. See the [rehearsal and deployment checklist](#rehearse-rollout-and-recovery)
+before moving a team to a shared project.
 
 ## What happens today
 
@@ -303,6 +295,66 @@ repository README instead. Delete the line to remove the link.
 ```markdown
 [Tasks](https://dashboard.example/p/demo/graph)
 ```
+
+## Rehearse rollout and recovery
+
+Use the [shared rehearsal](../tests/parity/forgejo.py) on a development
+machine with Python, Git, Docker, Node and a built Rust hub. From the project
+root, install the dashboard dependencies, build the hub and pull the pinned
+test image. Use `tidetable.exe` in the final command on Windows.
+
+```bash
+npm ci --prefix web
+cargo build --manifest-path crates/tidetable-core/Cargo.toml
+docker pull codeberg.org/forgejo/forgejo:17.0.5
+python tests/parity/forgejo.py crates/tidetable-core/target/debug/tidetable
+```
+
+The rehearsal creates a loopback-only Forgejo container, a private repository
+and a temporary viewer token. It clones the repository and seeds a stopped
+project from a sample roadmap. For each hub it grants Maintainer access to
+a fixture identity, connects the checkout using a read-scoped credential,
+caches a graph and reads it offline. The dashboard signs real hub requests.
+It links and unlinks a private issue, checks the graph is unchanged, then
+revokes the grant. The next CLI read must fail and clear the cache. Finally
+the test disconnects, stops the hub, rolls back the migration and compares
+the local bytes. It removes its container and volumes on exit.
+
+The Tidepool identity response is simulated. Forgejo API requests use a
+loopback transport in the fixture. Production TLS, DNS, provider login and
+webhook delivery through your reverse proxy still require a staging check.
+Run `cargo test` in `crates/tidetable-core` with `TIDETABLE_PYTHON` set to
+the Python interpreter for the shared claim, replay, permission, migration
+and offline tests. Run `npm test` in `web` for webhook and session tests.
+
+### Deployment checklist
+
+1. Back up the hub registry, access and token databases, roadmap files,
+   event and conflict logs, and dashboard SQLite database while writers
+   are stopped. Keep configuration secrets separately protected.
+2. Verify the hub issuer and dashboard proof key, use multi-user mode and
+   grant access per project. Confirm a read-only user cannot link issues.
+   Give operators Maintainer only where required. Test a personal CLI token
+   against both an allowed project and one outside its scope.
+3. Preview migration, resolve divergent histories and seed only an empty
+   project. Reopen the hub, connect a checkout and compare the live graph
+   revision with a second client. Run one dashboard process for webhook
+   reconciliation. Mount the private mapping file read-only and set
+   `TK_FORGEJO_CONFIG` inside that process.
+4. Test a private issue, an unmapped viewer and a revoked viewer. Confirm
+   a signed issue delivery returns 202 and a repeat returns 204. Check that
+   subsequent graph reads show current issue state without a task change.
+   Verify the repository tab and fallback link separately.
+5. To retire the connector, unlink while both permissions still exist,
+   remove the webhook and Tasks tab, disable the mapping, restart the
+   dashboard and revoke its Forgejo tokens. Remove private snapshots
+   according to retention policy and clear each user's cache before
+   discarding their credential. Disconnect checkouts before retiring a hub.
+6. For rollback, stop all writers. Use the migration backup only while
+   the seeded state still matches. Preserve newer work and reconcile it
+   separately if the rollback guard refuses. Restore access and dashboard
+   databases from consistent backups where necessary, recheck grants and
+   revocations, then verify the intended writer before resuming work.
 
 ## Issue adapters
 

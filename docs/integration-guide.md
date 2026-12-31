@@ -49,9 +49,16 @@ path or changing its destination.
   remote command. A conflicting inherited server stops implicit routing.
   Unlinked checkouts retain existing environment and file discovery rules.
 - A failed request leaves the local roadmap alone. Restore access and read
-  fresh state before retrying. Disconnect works offline and removes only
-  the saved default. It does not revoke credentials or update the local
-  file. Existing shell variables still apply afterward.
+  fresh state before retrying. Disconnect works offline. It removes the
+  saved default and the current token's graph cache. Credentials, milestone
+  exports, local files and shell variables stay in place.
+
+Use `tidetable graph --cache` to opt in and `tidetable graph --offline`
+for an explicitly stale read. Online commands never fall back to this copy.
+`tidetable graph --snapshot rc1 --visibility private` writes a separate
+progress report outside Git. Review [cache retention and snapshot recovery](forge-and-sync.md#offline-graphs-and-milestones)
+and [rehearse both hubs with a disposable private repository](forge-and-sync.md#rehearse-rollout-and-recovery)
+before rollout.
 
 ### Explicit remote commands
 

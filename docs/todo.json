@@ -1594,7 +1594,7 @@
         {
           "id": "6.1.10",
           "title": "Rehearse the complete Forgejo and hub workflow",
-          "status": "pending",
+          "status": "done",
           "goal": "Validate both implementations and document deployment, permissions, recovery and removal.",
           "touches": [
             "tests/multi_user",
@@ -1613,7 +1613,10 @@
           "complexity": "High",
           "agent": "pro_dev_agent",
           "created_at": "2026-12-31T08:09:38Z",
-          "updated_at": "2026-12-31T08:09:38Z"
+          "updated_at": "2026-12-31T09:07:43Z",
+          "started_at": "2026-12-31T09:04:08Z",
+          "changelog": "rehearse private Forgejo rollout and rollback against both hubs",
+          "completed_at": "2026-12-31T09:07:43Z"
         }
       ],
       "prerequisites": [
