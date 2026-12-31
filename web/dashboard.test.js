@@ -1,4 +1,6 @@
 import test from 'node:test';
+import { DatabaseSync } from 'node:sqlite';
+import { issueLinks } from './src/lib/server/links.js';
 import { indexGraph } from './src/lib/graph.js';
 import { createServer } from 'node:http';
 import assert from 'node:assert/strict';
@@ -210,4 +212,54 @@ test('graph distinguishes phase and task edges and replaces stale indexes', () =
   assert.equal(index.byId.get('2.1').phase.id, '2');
   assert.equal(indexGraph([a]).byId.has('2.1'), false);
   assert.equal(indexGraph([]).tasks.length, 0);
+});
+
+test('links require both grants, stable issue identity and a current task', async () => {
+  const db = new DatabaseSync(':memory:');
+  let role = 'Maintainer', visible = true, transferred = false, renamed = false;
+  const repo = id => ({
+    project: 'demo', provider: 'fixture', instance: 'https://code.example', id, name: 'repo-' + id,
+    async read(principal, { number }) {
+      assert.equal(principal, 'sam');
+      if (!visible) return null;
+      return { kind: 'issue', id: 'issue-' + number, number,
+        repository: transferred ? 'other' : id, title: 'private', state: 'open',
+        url: 'https://code.example/' + (renamed ? 'new' : 'old') + '/' + number };
+    }
+  });
+  const args = { project: 'demo', task: '1', principal: 'sam',
+    readProject: async () => Response.json({ access: { principal: 'sam', roles: [role] },
+      phases: [{ tasks: [{ id: '1' }, { id: '2' }] }] }) };
+  const repos = [repo('a'), repo('b')];
+  const handle = issueLinks(db, repos);
+  const link = { action: 'link', repository: 'repo-a', number: '3' };
+  const post = async (change, task = '1') => (await handle({ ...args, change, task })).status;
+  const read = async () => (await (await handle(args)).json()).issues;
+  assert.equal(await post(link, 'missing'), 403);
+  assert.equal(await post(link), 200);
+  assert.equal(await post(link), 200);
+  assert.equal(await post(link, '2'), 409);
+  assert.equal(await post({ ...link, repository: 'repo-b' }), 200);
+  assert.equal((await read()).length, 2);
+  assert.equal((await issueLinks(db, repos)(args)).status, 200);
+  role = 'Viewer';
+  assert.equal(await post(link), 403);
+  assert.equal(await post({ ...link, action: 'unlink' }), 403);
+  renamed = true;
+  assert.equal((await read())[0].url, 'https://code.example/new/3');
+  visible = false;
+  assert.deepEqual(await read(), []);
+  visible = true;
+  role = 'Maintainer';
+  assert.equal(await post({ ...link, action: 'unlink' }), 200);
+  assert.equal((await read()).length, 1);
+  transferred = true;
+  assert.deepEqual(await read(), []);
+  assert.equal(db.prepare('SELECT review FROM issue_links').get().review, 1);
+  assert.equal((await handle({ ...args, readProject: async () => new Response(null, { status: 403 }) })).status, 403);
+  transferred = false;
+  let checks = 0;
+  assert.equal((await handle({ ...args, change: link, readProject: () =>
+    ++checks === 1 ? args.readProject() : new Response(null, { status: 403 }) })).status, 403);
+  db.close();
 });

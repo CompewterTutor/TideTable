@@ -1,11 +1,12 @@
 import { createHash, createHmac, randomUUID } from 'node:crypto';
+import { issueLinks } from './links.js';
 import { tidepoolConnector } from './tidepool.js';
 import { DatabaseSync } from 'node:sqlite';
 import { betterAuth } from 'better-auth';
 import { getMigrations } from 'better-auth/db/migration';
 import { genericOAuth } from 'better-auth/plugins/generic-oauth';
 
-export async function createDashboard(env) {
+export async function createDashboard(env, repositories = []) {
   const { ORIGIN: origin, AUTHENTIK_ISSUER: issuer, AUTHENTIK_CLIENT_ID: clientId,
     AUTHENTIK_CLIENT_SECRET: clientSecret, BETTER_AUTH_SECRET: secret,
     TK_DASHBOARD_KEY: key, TK_CORE_URL: core, TK_AUTH_DB: filename } = env;
@@ -50,6 +51,7 @@ export async function createDashboard(env) {
     CREATE TABLE IF NOT EXISTS pool_session (
       id TEXT PRIMARY KEY REFERENCES session(id) ON DELETE CASCADE, token TEXT NOT NULL
     )`);
+  const links = repositories.length ? issueLinks(database, repositories) : null;
   const account = database.prepare(
     "SELECT accountId, providerId FROM account WHERE userId = ?"
   );
@@ -61,8 +63,9 @@ export async function createDashboard(env) {
     const path = url.pathname;
     if (url.origin !== origin) return new Response(null, { status: 403 });
     const headers = new Headers({ cookie: request.headers.get('cookie') || '' });
+    const linkRoute = links && /^\/api\/([\w.-]+)\/links$/.exec(path);
     const signedPost = request.method === 'POST' &&
-      (path === '/api/admin/access' || path === '/api/credentials');
+      (path === '/api/admin/access' || path === '/api/credentials' || linkRoute);
     if (request.method === 'POST' && request.headers.get('origin') !== origin)
       return new Response(null, { status: 403 });
     if (request.method === 'POST' && !signedPost) {
@@ -119,31 +122,43 @@ export async function createDashboard(env) {
       return proxy ? new Response(null, { status: 401 }) : redirect('/login', session.headers);
     }
     let response;
-    if (proxy) {
-      if (!signedPost && path !== '/api/admin/access' && !/^\/api\/(projects|stream|[\w.-]+\/(list|sessions|ready|history|graph))$/.test(path))
-        return new Response(null, { status: 404 });
-      const target = path + url.search;
-      let body;
-      if (signedPost) {
-        if (request.headers.get('content-type') !== 'application/json')
-          return new Response(null, { status: 415 });
-        body = await request.text();
-        if (Buffer.byteLength(body) > 8192) return new Response(null, { status: 413 });
-      }
+    const signedFetch = (target, method = 'GET', body) => {
       const exp = Math.floor(Math.min(Date.now() + 30000, Date.parse(data.session.expiresAt)) / 1000);
       const payload = Buffer.from(JSON.stringify({
         iss: source, sub: principalId(identity), aud: 'tidetable-hub', exp,
-        ...(signedPost ? { nonce: randomUUID() } : {})
+        ...(method === 'POST' ? { nonce: randomUUID() } : {})
       })).toString('base64url');
-      const message = [request.method, target, payload];
-      if (signedPost) message.push(createHash('sha256').update(body).digest('hex'));
+      const message = [method, target, payload];
+      if (method === 'POST') message.push(createHash('sha256').update(body).digest('hex'));
       const mac = createHmac('sha256', key).update(message.join('\n')).digest('hex');
       const upstream = new Headers({ 'X-TideTable-Proof': payload + '.' + mac });
       const cursor = request.headers.get('last-event-id');
       if (cursor) upstream.set('Last-Event-ID', cursor);
-      const result = await fetch(new URL(target, core), {
-        method: request.method, body, headers: upstream, redirect: 'error', signal: request.signal
+      return fetch(new URL(target, core), {
+        method, body, headers: upstream, redirect: 'error', signal: request.signal
       });
+    };
+    let body;
+    if (signedPost) {
+      if (request.headers.get('content-type') !== 'application/json')
+        return new Response(null, { status: 415 });
+      body = await request.text();
+      if (Buffer.byteLength(body) > 8192) return new Response(null, { status: 413 });
+    }
+    if (linkRoute) {
+      const project = linkRoute[1];
+      let change;
+      if (signedPost) {
+        try { change = JSON.parse(body); } catch { return new Response(null, { status: 400 }); }
+        if (!change || typeof change !== 'object') return new Response(null, { status: 400 });
+      }
+      response = await links({ project, principal: principalId(identity),
+        readProject: () => signedFetch('/api/' + project + '/list'), change,
+        task: signedPost ? change.task : url.searchParams.get('task') });
+    } else if (proxy) {
+      if (!signedPost && path !== '/api/admin/access' && !/^\/api\/(projects|stream|[\w.-]+\/(list|sessions|ready|history|graph))$/.test(path))
+        return new Response(null, { status: 404 });
+      const result = await signedFetch(path + url.search, request.method, body);
       response = new Response(result.body, { status: result.status, headers: {
         'content-type': result.headers.get('content-type') || 'application/json',
         'x-accel-buffering': 'no'

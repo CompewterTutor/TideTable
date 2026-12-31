@@ -104,3 +104,5 @@
 {"at": "2026-12-31T08:31:35Z", "event": "done", "task": "6.1.4", "owner": "codex-61", "from": "in_progress", "to": "done", "changelog": "serve authenticated dependency graphs from one roadmap revision"}
 {"at": "2026-12-31T08:31:38Z", "event": "start", "task": "6.1.5", "owner": "codex-61", "from": "pending", "to": "in_progress", "lease_expires_at": "2026-12-31T09:31:38Z"}
 {"at": "2026-12-31T08:36:05Z", "event": "done", "task": "6.1.5", "owner": "codex-61", "from": "in_progress", "to": "done", "changelog": "explore live task dependencies and phase blockers in the dashboard"}
+{"at": "2026-12-31T08:36:20Z", "event": "start", "task": "6.1.6", "owner": "codex-61", "from": "pending", "to": "in_progress", "lease_expires_at": "2026-12-31T09:36:20Z"}
+{"at": "2026-12-31T08:38:26Z", "event": "done", "task": "6.1.6", "owner": "codex-61", "from": "in_progress", "to": "done", "changelog": "store explicit issue links and check viewer access in both systems"}

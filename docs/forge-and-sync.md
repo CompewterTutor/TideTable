@@ -175,6 +175,30 @@ test upgrades because [templates can change](https://forgejo.org/docs/latest/adm
 | Bitbucket Cloud | Map the repository to a configured [Jira Cloud project and issue search](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issue-search/) or import a previously saved export | [Atlassian retired native issues and their API](https://community.atlassian.com/forums/discussion/3193882/announcing-sunset-of-bitbucket-issues-and-wikis). Confirm the actual tracker for each installation, including Data Center. |
 | Bitbucket Data Center | Use the [linked Jira instance](https://confluence.atlassian.com/bitbucketserver101/link-bitbucket-with-jira-1721011344.html) when configured | Determine whether Jira runs in Cloud or Data Center before choosing the API and credentials. |
 
+### Dashboard connector contract
+
+The dashboard server owns the `issue_links` table in its private SQLite
+database. This keeps the same identity checks for the Python and Rust hubs
+and leaves the roadmap, scheduler and event log untouched. Include this
+database in protected backups. Enable only named mappings with a project
+slug, provider, HTTPS instance origin, stable repository ID and local alias.
+Both hubs supply the current account, effective roles and task IDs through
+the signed project list request.
+
+An adapter implements `read(principal, { number, id? })`. It must verify the
+viewer's current access and return either nothing or an issue with stable
+string IDs for repository and issue, display number, canonical URL, revision,
+title and state. Use `kind: "issue"`. Reject pull requests and service-only
+access. Keep credentials and issue bodies out of responses and storage.
+
+With a configured connector, `GET /api/<slug>/links?task=<id>` returns
+only currently visible issues. Same-origin JSON POST to the same path takes
+`action` (link or unlink), `task`, `repository` (configured alias) and
+`number` (string). The dashboard verifies Maintainer access before lookup
+and again before changing links. Duplicate links are idempotent. Linking
+the same issue to another task returns 409. A changed stable ID quarantines
+the association for review. A failed lookup never falls back to cached data.
+
 ### What a link means
 
 A maintainer links one existing task to an issue. Store the hub project and
