@@ -16,7 +16,7 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 from uuid import uuid4
 
-from tidetable import access, mint, serve, tokens
+from tidetable import access, mint, offline, remote, serve, tokens
 
 
 class Rollout(unittest.TestCase):
@@ -117,7 +117,12 @@ class Rollout(unittest.TestCase):
             change("grant", target=user, project="alpha", role="Viewer")
             call(person, "alpha/done", 403, **task)
             change("grant", target=user, project="alpha", role="Developer")
+            base = f"http://127.0.0.1:{port}"
+            graph = call(bot["token"], "alpha/graph")[1]
+            offline.refresh(base, "alpha", bot["token"], graph, True)
             manage("revoke", prefix=bot["prefix"])
+            self.assertEqual(remote.request(base, "GET", "/api/alpha/list", {}, bot["token"])[0], 401)
+            self.assertFalse(offline.cache(base, "alpha", bot["token"]).exists())
             call(bot["token"], "alpha/list", 401)
 
         backup = Path(temp) / "backup"

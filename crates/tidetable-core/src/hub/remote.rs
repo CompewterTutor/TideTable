@@ -4,6 +4,7 @@ use crate::{events::env_get, mutations::add, sys};
 use clap::{Arg, ArgAction, Command};
 use std::time::Duration;
 use url::Url;
+mod cache;
 mod connection;
 type ClientResult<T> = Result<T, String>;
 
@@ -125,6 +126,18 @@ fn options(v: &'static str) -> Command {
             ])
         }
     }
+    if v == "graph" {
+        flags.extend(["cache", "offline", "logout"]);
+        cmd = cmd
+            .arg(Arg::new("snapshot").long("snapshot").requires("visibility"))
+            .arg(
+                Arg::new("visibility")
+                    .long("visibility")
+                    .value_parser(["private"])
+                    .requires("snapshot"),
+            )
+            .group(clap::ArgGroup::new("storage").args(["cache", "offline", "logout", "snapshot"]));
+    }
     match v {
         "next" => flags.extend(["no-resume", "disjoint"]),
         "ready" => flags.push("disjoint"),
@@ -223,6 +236,22 @@ fn run(base: &str, token: &str, slug: &str, v: &'static str, args: Vec<&str>) ->
     if slug.is_empty() || matches!(slug, "." | "..") {
         return Err("invalid project slug".into());
     }
+    let file = cache::path(base, slug, token);
+    if v == "graph" && m.contains_id("storage") {
+        connection::validate(base, slug)?;
+        if token.is_empty() {
+            return Err("Private graphs require a personal bearer token".into());
+        }
+        if m.get_flag("offline") {
+            cache::show(&file)?;
+            return Ok(0);
+        }
+        if m.get_flag("logout") {
+            cache::clear(&file)?;
+            println!("{}", json!({"cache_cleared":true}));
+            return Ok(0);
+        }
+    }
     url.path_segments_mut()
         .unwrap()
         .pop_if_empty()
@@ -237,8 +266,17 @@ fn run(base: &str, token: &str, slug: &str, v: &'static str, args: Vec<&str>) ->
     }
     for id in m.ids() {
         let name = id.as_str();
-        if matches!(name, "json" | "verbose")
-            || m.value_source(name) != Some(clap::parser::ValueSource::CommandLine)
+        if matches!(
+            name,
+            "json"
+                | "verbose"
+                | "snapshot"
+                | "visibility"
+                | "storage"
+                | "cache"
+                | "offline"
+                | "logout"
+        ) || m.value_source(name) != Some(clap::parser::ValueSource::CommandLine)
         {
             continue;
         }
@@ -303,6 +341,11 @@ fn run(base: &str, token: &str, slug: &str, v: &'static str, args: Vec<&str>) ->
             Ok(r) | Err(ureq::Error::Status(_, r)) => r,
             Err(_) => return Err("cannot reach hub".into()),
         };
+        if !token.is_empty()
+            && (matches!(r.status(), 401 | 403) || r.status() == 404 && route != "next")
+        {
+            cache::clear(&file)?;
+        }
         Ok((
             r.status(),
             r.into_json().map_err(|_| "invalid hub response")?,
@@ -319,6 +362,13 @@ fn run(base: &str, token: &str, slug: &str, v: &'static str, args: Vec<&str>) ->
         data["base"] = reply["base"].clone()
     }
     let (status, payload) = send(v, &data, post)?;
+    if v == "graph" && status == 200 && !token.is_empty() {
+        cache::refresh(&file, &payload, m.get_flag("cache"))?;
+        if let Some(name) = m.get_one::<String>("snapshot") {
+            println!("{}", cache::export(&file, slug, &payload, name)?);
+            return Ok(0);
+        }
+    }
     if status >= 400 && payload.get("error").is_some() {
         let mut message = string(&payload["error"]);
         if token.is_empty() && matches!(status, 401 | 403) {

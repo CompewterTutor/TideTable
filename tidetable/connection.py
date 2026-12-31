@@ -9,7 +9,7 @@ import re
 import sys
 from urllib.parse import urlsplit
 
-from tidetable import agents, remote
+from tidetable import agents, offline, remote
 from tidetable.jsonio import FileLock, env_get, write_json
 
 
@@ -85,6 +85,20 @@ def manage(args: Namespace) -> int:
                                             {}, remote.token(args))
             if status != 200 or not isinstance(result.get("phases"), list):
                 raise ValueError(f"Cannot verify hub project (HTTP {status})")
+            bearer = remote.token(args)
+            if bearer and offline.cache(item["server"], args.project, bearer).exists():
+                status, graph = remote.request(item["server"], "GET", "/api/" + args.project + "/graph", {}, bearer)
+                if status != 200:
+                    raise ValueError("Cannot refresh private graph")
+                offline.refresh(item["server"], args.project, bearer, graph)
+        else:
+            data = read(path)
+            try:
+                previous = binding(root, data)
+            except ValueError:
+                previous = None  # Still allow disconnecting a malformed entry.
+            if previous:
+                offline.clear(previous["server"], previous["project"], remote.token(args))
         try:
             save(path, root, item)
         except OSError as exc:

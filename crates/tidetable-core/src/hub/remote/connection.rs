@@ -49,7 +49,7 @@ fn read(path: &Path) -> ClientResult<Value> {
     })
 }
 
-fn validate(server: &str, project: &str) -> ClientResult<()> {
+pub(super) fn validate(server: &str, project: &str) -> ClientResult<()> {
     if project.is_empty()
         || matches!(project, "." | "..")
         || !project
@@ -116,7 +116,16 @@ pub(super) fn manage(
                 }
                 request = request.set("Authorization", &format!("Bearer {token}"));
             }
-            let res = request.call().map_err(|_| "Cannot verify hub project")?;
+            let file = cache::path(base, slug, token);
+            let check = |request: ureq::Request| match request.call() {
+                Ok(r) => Ok(r),
+                Err(ureq::Error::Status(401 | 403 | 404, _)) => {
+                    cache::clear(&file)?;
+                    Err("Cannot verify hub project".to_string())
+                }
+                Err(_) => Err("Cannot verify hub project".to_string()),
+            };
+            let res = check(request)?;
             if res.status() != 200
                 || !res
                     .into_json::<Value>()
@@ -124,10 +133,30 @@ pub(super) fn manage(
             {
                 return Err("Invalid project response".into());
             }
+            if !token.is_empty() && file.exists() {
+                let graph = check(
+                    agent
+                        .get(&format!("{base}/api/{slug}/graph"))
+                        .set("Authorization", &format!("Bearer {token}")),
+                )?;
+                if graph.status() != 200 {
+                    return Err("Cannot refresh private graph".into());
+                }
+                cache::refresh(
+                    &file,
+                    &graph.into_json().map_err(|_| "Invalid graph")?,
+                    false,
+                )?;
+            }
             Some(pair)
         }
         ("connection", []) => binding(&read(&path)?, &root)?,
-        ("disconnect", []) => None,
+        ("disconnect", []) => {
+            if let Ok(Some((server, slug))) = binding(&read(&path)?, &root) {
+                cache::clear(&cache::path(&server, &slug, token))?;
+            }
+            None
+        }
         _ => return Err("Use --server URL connect PROJECT, connection or disconnect".into()),
     };
     if verb != "connection" {

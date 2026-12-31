@@ -2389,6 +2389,12 @@ def build_parser() -> argparse.ArgumentParser:
     p.set_defaults(func=cmd_list)
 
     p = add_command("graph", "Dependency graph and readiness as JSON", json_out=True)
+    mode = p.add_mutually_exclusive_group()
+    mode.add_argument("--cache", action="store_true", help="Save a private hub graph for offline reads")
+    mode.add_argument("--offline", action="store_true", help="Show the stale cached graph without contacting the hub")
+    mode.add_argument("--logout", action="store_true", help="Clear this credential's private graph for the project")
+    mode.add_argument("--snapshot", metavar="NAME", help="Export an online milestone to private storage")
+    p.add_argument("--visibility", choices=["private"], help="Required with --snapshot")
     p.set_defaults(func=cmd_graph)
 
     p = add_command("parallel", "Parallel groups", json_out=True)
@@ -2574,14 +2580,18 @@ def build_agents_parser(sub) -> None:
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
-        from tidetable import connection, remote
+        from tidetable import connection, offline, remote
         connection.apply(args)
         refusal = remote.reject_if_local_only(args) or resolve_default_todo(args)
         if refusal:
             print(f"Error: {refusal}")
             code = 1
         else:
-            code = remote.run(args) if remote.active(args) else args.func(args)
+            if args.command == "graph" and (args.cache or args.offline or args.logout
+                                            or args.snapshot is not None or args.visibility):
+                code = offline.run(args)
+            else:
+                code = remote.run(args) if remote.active(args) else args.func(args)
     except remote.RemoteError as e:
         print(f"Error: {e}")
         code = 1

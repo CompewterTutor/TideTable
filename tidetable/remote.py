@@ -263,7 +263,10 @@ def request(base: str, method: str, path: str, body: dict, bearer: str,
         with urllib.request.build_opener(_NoRedirect).open(req, timeout=timeout) as resp:
             status, raw = resp.status, resp.read()
     except urllib.error.HTTPError as e:
+        from tidetable import offline
         with e:
+            if e.code != 404 or not path.split("?")[0].endswith("/next"):
+                offline.denied(base, path, bearer, e.code)
             status, raw = e.code, e.read()
         if 300 <= status < 400:
             raise RemoteError("Hub redirected. Use its final URL explicitly.") from None
@@ -303,6 +306,12 @@ def run(args) -> int:
         # write must not take this path; it passes the base it saw with --base.
         body["base"] = fetch_base(base, args.todo_file, token(args))
     status, payload = request(base, method, path, body, token(args))
+    if args.command == "graph" and status == 200:
+        from tidetable import offline
+        try:
+            offline.refresh(base, args.todo_file, token(args), payload)
+        except OSError as exc:
+            raise RemoteError("Cannot refresh private graph") from exc
     if status == 409 and payload.get("conflict"):
         print(json.dumps(payload, indent=2, ensure_ascii=False))
         print(f"Error: conflict: task {payload.get('task')} changed on the hub since base "

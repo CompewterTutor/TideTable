@@ -112,3 +112,5 @@
 {"at": "2026-12-31T08:54:11Z", "event": "done", "task": "6.1.7", "owner": "codex-61", "from": "in_progress", "to": "done", "changelog": "reconcile signed Forgejo issue events and missed updates"}
 {"at": "2026-12-31T08:54:12Z", "event": "start", "task": "6.1.8", "owner": "codex-61", "from": "pending", "to": "in_progress", "lease_expires_at": "2026-12-31T09:54:12Z"}
 {"at": "2026-12-31T08:56:52Z", "event": "done", "task": "6.1.8", "owner": "codex-61", "from": "in_progress", "to": "done", "changelog": "install removable Forgejo Tasks tabs by repository ID"}
+{"at": "2026-12-31T08:57:33Z", "event": "start", "task": "6.1.9", "owner": "codex-61", "from": "pending", "to": "in_progress", "lease_expires_at": "2026-12-31T09:57:33Z"}
+{"at": "2026-12-31T09:04:07Z", "event": "done", "task": "6.1.9", "owner": "codex-61", "from": "in_progress", "to": "done", "changelog": "support private offline graph reads and milestone snapshots"}

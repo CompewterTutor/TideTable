@@ -1,7 +1,7 @@
 # Forge issues, task graphs and local roadmaps
 
 Design for [phase 6.1](todo.json). The dashboard graph and opt-in Forgejo reader are available.
-Automatic snapshots are still planned. No external accounts are connected by default.
+Private snapshots are opt-in. No external accounts are connected by default.
 
 ## Delivery order
 
@@ -56,22 +56,59 @@ copy as a generated, reviewable snapshot only if the team needs one.
    project. Use existing hub verbs with stale-write checks where supported.
    An event triggers a refresh. After reconnection fetch fresh state. Never
    translate a Git merge into claims, completion or release actions.
-4. **Read offline.** Offer an opt-in private cache outside todo discovery,
-   keyed by server, project and user, with a visible last-refresh time.
-   Mark it stale offline, refuse claims, and clear it on logout or access
-   denial. Offline copies cannot reflect revocation immediately. Disable
-   this cache for sensitive projects.
-5. **Publish only when useful.** A future scoped export should read a
-   consistent full roadmap plus revision. The current `list` response omits
-   fields. A separate CI job could open a snapshot PR at milestones, skipping
-   unchanged content and pausing on manual edits. Review Git visibility first.
-   A private hub must never silently publish to a public repo. Keep tokens,
-   session data and event logs out of generated snapshots.
+4. **Read offline.** Opt in to a [private graph cache](#offline-graphs-and-milestones)
+   only for projects that allow stale local copies.
+5. **Record milestones.** Export a private progress report from one hub
+   revision. Publication to a repository requires a separate visibility
+   review and is never automatic.
 
 **Lowest effort now:** use the explicit server command above for a shared
 project and stop dual entry after a deliberate cutover. Until then, keep
 this repo's local roadmap workflow. Avoid automatic bidirectional JSON merges.
 Two workers can otherwise both believe they acquired the same task.
+
+## Offline graphs and milestones
+
+Use a personal bearer token in `TIDETABLE_TOKEN`. Both clients use
+`private-graphs` in the OS user's TideTable configuration directory, outside
+Git. Keep this directory private (0700 on Unix, inherited user-only access
+on Windows). The files are plaintext. A digest of the hub URL, project slug
+and credential separates entries. Using a shared token in a shared OS
+account also shares these files. Clear the cache before rotating credentials.
+
+In a linked checkout, or with an explicit server and project slug, run
+
+```bash
+tidetable graph --cache
+tidetable graph --offline
+tidetable graph
+tidetable graph --snapshot rc1 --visibility private
+tidetable graph --logout
+```
+
+`--cache` opts in. `--offline` makes no request and always returns
+`stale: true` and a UTC `refreshed_at` alongside the graph. Only graph reads
+support offline mode. No command falls back to the cache on a network
+failure. Reconnect with `connect` or read `graph` online to refresh it.
+A denied project request, `disconnect` or `graph --logout` clears the
+current credential's cache. The latter leaves the checkout connected.
+This is local cache logout only. Remove the token from the shell separately
+and revoke it on the hub if needed. Revocations cannot reach a disconnected
+machine. Avoid caching sensitive projects.
+
+The snapshot command always reads online and requires explicit private
+visibility. It returns the output path, source revision and `changed`.
+The JSON report includes the project, phase and task IDs, titles,
+prerequisites and durable status. Active work appears as pending. It omits
+readiness, worker identity, leases, event history, credentials and issue
+data. Titles remain visible so keep secrets out of them. The report is
+separate from the refreshable cache and survives logout. Delete it when
+retention ends. Never use it to restore a hub or as a second writable todo.
+
+An unchanged report keeps its original revision and file. If the file has
+been edited, preserve the edits separately and restore the original bytes
+or choose a new milestone name. The checksum detects accidental edits.
+Use a new name after rolling a hub back to an older revision.
 
 ## Migrate a stopped project
 
