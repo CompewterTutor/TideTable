@@ -1,7 +1,7 @@
 # Forge issues, task graphs and local roadmaps
 
-Design for [phase 6.1](todo.json). The dashboard graph is available. The forge connector and automatic
-snapshot workflow below are proposals. No external accounts are connected.
+Design for [phase 6.1](todo.json). The dashboard graph and opt-in Forgejo reader are available.
+Automatic snapshots are still planned. No external accounts are connected by default.
 
 ## Delivery order
 
@@ -140,7 +140,53 @@ Playwright browser is unavailable. The test uses an isolated loopback server,
 fixture identity and simulated stream. It checks keyboard activation, mobile
 width, reconnect and revocation without signing in to a live deployment.
 
-## First experiment for Forgejo
+## Configure the read-only Forgejo pilot
+
+Set `TK_FORGEJO_CONFIG` on the dashboard server to the absolute path of a
+private JSON file outside Git. Mount it read-only, restrict access to the
+dashboard account and restart the dashboard after changes. Leave it unset
+to disable the connector. For example, replace the placeholders below
+with the actual 64-character lowercase dashboard principal hash, Forgejo
+numeric IDs as strings and that viewer's token.
+
+```json
+[{
+  "project": "demo",
+  "name": "pilot",
+  "instance": "https://forge.example",
+  "id": "42",
+  "viewers": {
+    "<dashboard-principal>": {"userId": "5", "token": "<viewer-read-token>"}
+  }
+}]
+```
+
+Use an HTTPS origin without a path or trailing slash. Configure one alias
+per project and repository. On a disposable Forgejo 17.0.5 instance,
+`read:user`, `read:repository` and `read:issue` sufficed for a private
+repository. Use a separate token for each viewer. The dashboard verifies
+the Forgejo user and resolves the repository by ID on lookup. An unmapped
+viewer, failed request or mismatched identity hides the issue. Revoke the
+token at Forgejo to disable it immediately for future reads.
+
+For the pilot, a signed-in Maintainer can link an existing issue using
+this request from the dashboard origin. Change `link` to `unlink` to remove it.
+
+```js
+await fetch('/api/demo/links', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({action: 'link', task: '1.0.2', repository: 'pilot', number: '7'})
+})
+```
+
+Select the task in the graph to see the linked title, number and state.
+The graph rechecks on refresh. A closed issue leaves a blocked task blocked.
+Single lookups use the issue number. The adapter also provides an iterator
+for reconciliation that reads all states until an empty page, filtering
+out pull requests even when the server includes them.
+
+## Planned Forgejo repository tab
 
 Add a **Tasks** repository tab using Forgejo's documented
 [`extra_tabs.tmpl` customization](https://forgejo.org/docs/latest/contributor/customization/).
@@ -224,7 +270,6 @@ several tasks or reopen work that was deliberately retired.
 ## Decisions for discussion
 
 - Does Git need a milestone snapshot, or would a dashboard link suffice?
-- Should the first pilot link existing tasks only, or also offer reviewed
-  task creation from a selected label?
+- Should a later release offer reviewed task creation from a selected label?
 - Can we install a Forgejo repository tab on the target instance, and which
   tracker do Bitbucket users actually use?

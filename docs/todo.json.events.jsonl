@@ -106,3 +106,5 @@
 {"at": "2026-12-31T08:36:05Z", "event": "done", "task": "6.1.5", "owner": "codex-61", "from": "in_progress", "to": "done", "changelog": "explore live task dependencies and phase blockers in the dashboard"}
 {"at": "2026-12-31T08:36:20Z", "event": "start", "task": "6.1.6", "owner": "codex-61", "from": "pending", "to": "in_progress", "lease_expires_at": "2026-12-31T09:36:20Z"}
 {"at": "2026-12-31T08:38:26Z", "event": "done", "task": "6.1.6", "owner": "codex-61", "from": "in_progress", "to": "done", "changelog": "store explicit issue links and check viewer access in both systems"}
+{"at": "2026-12-31T08:38:27Z", "event": "start", "task": "6.1.1", "owner": "codex-61", "from": "pending", "to": "in_progress", "lease_expires_at": "2026-12-31T09:38:27Z"}
+{"at": "2026-12-31T08:43:32Z", "event": "done", "task": "6.1.1", "owner": "codex-61", "from": "in_progress", "to": "done", "changelog": "show authorized Forgejo issues in the task graph"}

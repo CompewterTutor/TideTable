@@ -6,5 +6,5 @@
 
 <svelte:head><title>Task graph · {slug} · TideTable</title></svelte:head>
 {#key slug}
-  <TaskGraph {slug} />
+  <TaskGraph {slug} issueLinks={$page.data.issueLinks} />
 {/key}

@@ -3,6 +3,8 @@
   import { fetchGraph, subscribeStream, type GraphPayload, type GraphTask } from './api';
   import { indexGraph } from './graph.js';
 
+  import IssueLinks from './IssueLinks.svelte';
+  export let issueLinks = false;
   export let slug: string;
   let graph: GraphPayload | null = null;
   let error = '';
@@ -194,6 +196,11 @@
               {:else}<p>None</p>{/each}
             </div>
           </div>
+          {#if issueLinks}
+            {#key focus}
+              <IssueLinks {slug} task={focus.id} />
+            {/key}
+          {/if}
         </section>
       {/if}
     </div>

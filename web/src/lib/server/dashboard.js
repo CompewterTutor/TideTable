@@ -1,4 +1,5 @@
 import { createHash, createHmac, randomUUID } from 'node:crypto';
+import { forgejoRepositories } from './forgejo.js';
 import { issueLinks } from './links.js';
 import { tidepoolConnector } from './tidepool.js';
 import { DatabaseSync } from 'node:sqlite';
@@ -6,7 +7,7 @@ import { betterAuth } from 'better-auth';
 import { getMigrations } from 'better-auth/db/migration';
 import { genericOAuth } from 'better-auth/plugins/generic-oauth';
 
-export async function createDashboard(env, repositories = []) {
+export async function createDashboard(env, repositories = forgejoRepositories(env)) {
   const { ORIGIN: origin, AUTHENTIK_ISSUER: issuer, AUTHENTIK_CLIENT_ID: clientId,
     AUTHENTIK_CLIENT_SECRET: clientSecret, BETTER_AUTH_SECRET: secret,
     TK_DASHBOARD_KEY: key, TK_CORE_URL: core, TK_AUTH_DB: filename } = env;
@@ -164,6 +165,7 @@ export async function createDashboard(env, repositories = []) {
         'x-accel-buffering': 'no'
       } });
     } else {
+      event.locals.issueLinks = Boolean(links);
       event.locals.viewer = { name: data.user.name, id: principalId(identity) };
       response = await resolve(event);
     }

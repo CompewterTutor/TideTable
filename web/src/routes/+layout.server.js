@@ -1,3 +1,3 @@
 export function load({ locals }) {
-  return { viewer: locals.viewer ?? null };
+  return { issueLinks: Boolean(locals.issueLinks), viewer: locals.viewer ?? null };
 }

@@ -1,5 +1,6 @@
 import test from 'node:test';
 import { DatabaseSync } from 'node:sqlite';
+import { forgejoRepository } from './src/lib/server/forgejo.js';
 import { issueLinks } from './src/lib/server/links.js';
 import { indexGraph } from './src/lib/graph.js';
 import { createServer } from 'node:http';
@@ -262,4 +263,40 @@ test('links require both grants, stable issue identity and a current task', asyn
   assert.equal((await handle({ ...args, change: link, readProject: () =>
     ++checks === 1 ? args.readProject() : new Response(null, { status: 403 }) })).status, 403);
   db.close();
+});
+
+test('Forgejo pins the viewer and repository, follows short pages and excludes PRs', async () => {
+  const instance = 'https://forge.example';
+  const principal = 'a'.repeat(64);
+  const row = { id: 33, number: 3, title: 'hello', state: 'closed', repository: { id: 42 },
+    html_url: instance + '/org/demo/issues/3' };
+  const pages = [];
+  let viewer = 5, calls = 0;
+  const repo = forgejoRepository({
+    project: 'demo', instance, name: 'pilot', id: '42',
+    viewers: { [principal]: { userId: '5', token: 'fixture' } }
+  }, async (url, init) => {
+    calls++;
+    assert.equal(init.headers.Authorization, 'token fixture');
+    assert.equal(init.redirect, 'error');
+    const { pathname, searchParams } = new URL(url);
+    if (pathname === '/api/v1/user') return Response.json({ id: viewer });
+    if (pathname === '/api/v1/repositories/42') return Response.json({ id: 42, full_name: 'org/demo' });
+    const pr = { ...row, pull_request: {} };
+    if (pathname.endsWith('/issues/3')) return Response.json(pr);
+    assert.equal(pathname, '/api/v1/repos/org/demo/issues');
+    assert.equal(searchParams.get('type'), 'issues');
+    const page = Number(searchParams.get('page'));
+    pages.push(page);
+    return Response.json([[pr], [row, { ...row, repository: { id: 8 } }], []][page - 1]);
+  });
+  assert.equal(await repo.read('unknown', { number: '3' }), null);
+  assert.equal(await repo.read(principal, { number: '../3' }), null);
+  assert.equal(calls, 0);
+  assert.equal(await repo.read(principal, { number: '3' }), null);
+  const issues = await Array.fromAsync(repo.issues(principal));
+  assert.deepEqual(pages, [1, 2, 3]);
+  assert.deepEqual(issues.map(i => i.id), ['33']);
+  viewer = 6;
+  assert.equal(await repo.read(principal, { number: '3' }), null);
 });

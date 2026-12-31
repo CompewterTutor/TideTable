@@ -9,7 +9,30 @@ const path = require('node:path');
   const origin = 'https://dashboard.example';
   const pool = 'https://pool.example',
     core = 'https://core.example';
+  const fs = require('node:fs');
+  const file = path.join(require('node:os').tmpdir(), crypto.randomUUID() + '.json');
+  const principal = crypto
+    .createHash('sha256')
+    .update(JSON.stringify(['tidepool:' + pool, 'org', 'one']))
+    .digest('hex');
+  const instance = 'https://forge.example';
+  fs.writeFileSync(
+    file,
+    JSON.stringify([
+      {
+        project: 'demo',
+        name: 'pilot',
+        instance,
+        id: '42',
+        viewers: { [principal]: { userId: '5', token: 'fixture' } },
+      },
+    ]),
+    { flag: 'wx' },
+  );
+  process.on('exit', () => fs.unlinkSync(file));
+  let revoked = false;
   Object.assign(process.env, {
+    TK_FORGEJO_CONFIG: file,
     ORIGIN: origin,
     TK_TIDEPOOL_URL: pool,
     TK_CORE_URL: core,
@@ -65,9 +88,30 @@ const path = require('node:path');
         organization: { id: 'org' },
         must_change_password: false,
       });
+    if (req.url.startsWith(instance + '/api/v1/')) {
+      assert.equal(req.headers.get('authorization'), 'token fixture');
+      if (revoked) return new Response(null, { status: 403 });
+      if (req.url.endsWith('/user')) return Response.json({ id: 5 });
+      if (req.url.endsWith('/repositories/42'))
+        return Response.json({ id: 42, private: true, full_name: 'team/demo' });
+      if (req.url.endsWith('/repos/team/demo/issues/7'))
+        return Response.json({
+          id: 77,
+          number: 7,
+          repository: { id: 42 },
+          title: '<b>Close the task</b>',
+          state: 'closed',
+          html_url: instance + '/team/demo/issues/7',
+        });
+    }
     if (!req.url.startsWith(core)) throw Error('unknown endpoint');
     if (!req.headers.has('x-tidetable-proof')) throw Error('proof missing');
     if (denied) return new Response(null, { status: 403 });
+    if (req.url.endsWith('/list'))
+      return Response.json({
+        access: { principal, roles: ['Maintainer'] },
+        phases: graph().phases,
+      });
     if (req.url.endsWith('/graph')) return Response.json(graph());
     if (req.url.includes('/api/stream'))
       return new Response(
@@ -101,6 +145,12 @@ const path = require('node:path');
     .map((c) => c.split(';')[0])
     .join('; ');
   assert.ok(cookie);
+  const link = await raw(base + '/api/demo/links', {
+    method: 'POST',
+    headers: { origin, 'content-type': 'application/json' },
+    body: JSON.stringify({ action: 'link', task: '1.0.2', repository: 'pilot', number: '7' }),
+  });
+  assert.equal(link.status, 200);
   const browser = await chromium.launch({
     executablePath: process.env.TT_CHROME || undefined,
     headless: true,
@@ -120,6 +170,13 @@ const path = require('node:path');
     assert.match(await page.locator('.node.blocked').innerText(), /Connect a checkout/);
     assert.match(await page.locator('.target').innerText(), /Preview migration/);
 
+    const issue = page.getByRole('link', { name: 'pilot #7 <b>Close the task</b>' });
+    await issue.waitFor();
+    assert.equal(await issue.getAttribute('href'), instance + '/team/demo/issues/7');
+    assert.match(await page.locator('article').innerText(), /Blocked/);
+    revoked = true;
+    controller.enqueue(Buffer.from('data: {"slug":"demo","event":"start"}\n\n'));
+    await issue.waitFor({ state: 'detached' });
     await page.getByRole('button', { name: 'List', exact: true }).click();
     await page.getByText('Requires phases 1.0').waitFor();
     await page.getByRole('button', { name: /Ship the release/ }).press('Enter');
@@ -144,7 +201,7 @@ const path = require('node:path');
     assert.equal(await page.locator('article,.browser').count(), 0);
     assert.deepEqual(errors, []);
     console.log(
-      'PASS keyboard activation, dependencies, phase links, list, search, mobile width, streamed refresh, revocation',
+      'PASS private issue link, escaped title, forge denial, keyboard activation, dependencies, phase links, list, search, mobile width, streamed refresh, revocation',
     );
   } finally {
     await browser.close();

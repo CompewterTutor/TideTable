@@ -1493,7 +1493,7 @@
         {
           "id": "6.1.1",
           "title": "Pilot Forgejo issue links in the read-only task graph",
-          "status": "pending",
+          "status": "done",
           "goal": "Use read-only Forgejo access to display explicitly linked issues in the TideTable graph. See docs/forge-and-sync.md.",
           "touches": [
             "integrations/forgejo",
@@ -1511,7 +1511,10 @@
           "complexity": "High",
           "agent": "pro_dev_agent",
           "created_at": "2026-12-31T00:48:21Z",
-          "updated_at": "2026-12-31T08:09:38Z"
+          "updated_at": "2026-12-31T08:43:32Z",
+          "started_at": "2026-12-31T08:38:27Z",
+          "changelog": "show authorized Forgejo issues in the task graph",
+          "completed_at": "2026-12-31T08:43:32Z"
         },
         {
           "id": "6.1.7",
