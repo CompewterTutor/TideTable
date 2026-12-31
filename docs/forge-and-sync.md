@@ -1,0 +1,138 @@
+# Forge issues, task graphs and local roadmaps
+
+Design for [phase 6.1](todo.json). The connector, graph and automatic
+snapshot workflow below are proposals. No external accounts are connected.
+
+## Delivery order
+
+Task IDs stay stable when the plan moves. Start with 6.1.2, the checkout
+connection to an existing hub. Handle migration separately in 6.1.3.
+Add the authenticated graph API and dashboard in 6.1.4 and 6.1.5, then
+define connector storage and permissions in 6.1.6. The original Forgejo
+pilot keeps ID 6.1.1. Follow it with reconciliation (6.1.7) and repository
+installation (6.1.8). Offline reads and snapshots (6.1.9) can proceed after
+migration. Finish with a joint rollout and recovery rehearsal (6.1.10).
+
+## What happens today
+
+The hub opens the file named by a project's `todo_path` in its registry.
+For this repository the [sample registry](../deploy/registry.json) points
+`tidetable` at `projects/tidetable/todo.json`. [Compose](../docker-compose.yml)
+mounts `./projects` for hub writes. The tracked `docs/todo.json` in a developer's
+checkout is a separate file. Registering a repository URL does not clone it,
+import its issues or pull changes. If both processes open the same physical
+file, they see the same data, but a local writer bypasses hub authorization
+and the hub's event transaction.
+
+| Choice today | Where the change lands |
+| --- | --- |
+| `tidetable --local ready docs/todo.json` and local task commands | The checkout. Git transports committed changes. |
+| `tidetable --server https://hub.example ready tidetable` and remote task commands | The registered hub file. The client sends a slug and receives JSON. |
+| `tidetable --server https://hub.example run tidetable --repo .` | The hub manages task state. The runner works on code in Git and leaves the checkout's roadmap alone. |
+
+An explicit local file wins over an inherited `TIDETABLE_SERVER`. Use explicit
+`--server` and a slug for hub work. The [remote client](../tidetable/remote.py)
+does not merge files. The [projector](../tidetable/projector.py) copies data
+from the hub to a read model. Events notify subscribers and support replay.
+Neither reconstructs or updates a developer's local roadmap.
+
+## Recommendation for a team
+
+**One writable roadmap per project.** Keep local-only projects working as
+they do today. For a shared project, use the hub for live work. Keep the Git
+copy as a generated, reviewable snapshot only if the team needs one.
+
+1. **Connect once.** Show a comparison of project identity, task IDs, phase
+   dependencies, conflicts and active claims. If both sides have history,
+   resolve differences explicitly before cutover. Back up both, pause writes,
+   validate and seed an empty hub once. Never replace a populated hub on link.
+2. **Remember the project.** Reuse the TUI's `.tidetable/config.json` slug
+   convention. Store credentials outside Git. Binding a server and making
+   bare CLI commands use that binding would be new functionality. Require
+   trusted machine configuration before sending a token to a server. Keep
+   `--local` explicit and show which source is active.
+3. **Work online.** Have the CLI, graph, runner and dashboard read the same
+   project. Use existing hub verbs with stale-write checks where supported.
+   An event triggers a refresh. After reconnection fetch fresh state. Never
+   translate a Git merge into claims, completion or release actions.
+4. **Read offline.** Offer an opt-in private cache outside todo discovery,
+   keyed by server, project and user, with a visible last-refresh time.
+   Mark it stale offline, refuse claims, and clear it on logout or access
+   denial. Offline copies cannot reflect revocation immediately. Disable
+   this cache for sensitive projects.
+5. **Publish only when useful.** A future scoped export should read a
+   consistent full roadmap plus revision. The current `list` response omits
+   fields. A separate CI job could open a snapshot PR at milestones, skipping
+   unchanged content and pausing on manual edits. Review Git visibility first.
+   A private hub must never silently publish to a public repo. Keep tokens,
+   session data and event logs out of generated snapshots.
+
+**Lowest effort now:** use the explicit server command above for a shared
+project and stop dual entry after a deliberate cutover. Until then, keep
+this repo's local roadmap workflow. Avoid automatic bidirectional JSON merges.
+Two workers can otherwise both believe they acquired the same task.
+
+## First experiment for Forgejo
+
+Add a **Tasks** repository tab using Forgejo's documented
+[`extra_tabs.tmpl` customization](https://forgejo.org/docs/latest/contributor/customization/).
+A small installation bundle can add a link to a read-only TideTable graph.
+If the host does not permit templates, put the same link in the README.
+This is a server customization plus a TideTable page. A native plugin API
+is unnecessary for the experiment. Check the installed Forgejo version and
+test upgrades because [templates can change](https://forgejo.org/docs/latest/admin/advanced/customization/).
+
+- Resolve the repository through a configured mapping. Sign in to TideTable
+  and check the current project grant. Forge access alone grants no hub access.
+  No token in the link, template, browser storage or Git.
+- Group tasks by phase. Draw prerequisite → dependent edges and distinct
+  phase dependencies. Select a task to highlight blockers, downstream tasks
+  and linked issues. Include a keyboard-accessible list and text status.
+  Show readiness from TideTable. Parallel groups are labels only.
+- Add a permission-checked graph response to both hubs and the dashboard
+  proxy. [List omits edges](../tidetable/cli.py) and per-task dependency
+  requests can observe different revisions. Use the existing DAG helpers. Recheck grants on refresh,
+  clear results on denial and refresh after relevant events.
+- First demo: one private repository, two phases, a blocked task, a linked
+  issue and a viewer losing membership while the tab is open.
+
+## Issue adapters
+
+| Host | First integration | Detail to verify |
+| --- | --- | --- |
+| Forgejo | [REST API](https://forgejo.org/docs/latest/user/api/usage/) and [repository webhooks](https://forgejo.org/docs/latest/user/repository/webhooks/) | Inspect the instance's OpenAPI schema, paginate, test issue events and distinguish pull requests. |
+| Gitea | [API](https://docs.gitea.com/development/api-usage/) and [issue webhooks](https://docs.gitea.com/usage/repository/webhooks/) | Share fixtures where possible. Test headers, payloads and pagination separately from Forgejo. |
+| GitHub | [GitHub App webhooks](https://docs.github.com/en/apps/creating-github-apps/registering-a-github-app/using-webhooks-with-github-apps) and [Issues API](https://docs.github.com/en/rest/issues/issues) | Request access only to selected repositories. Filter entries with a `pull_request` field. |
+| GitLab | [Project Issues API](https://docs.gitlab.com/api/issues/) and [issue events](https://docs.gitlab.com/user/project/integrations/webhook_events/) | Use the project ID and issue IID for lookups. Preserve the instance and global ID. Test confidential issues. |
+| Bitbucket Cloud | Map the repository to a configured [Jira Cloud project and issue search](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issue-search/) or import a previously saved export | [Atlassian retired native issues and their API](https://community.atlassian.com/forums/discussion/3193882/announcing-sunset-of-bitbucket-issues-and-wikis). Confirm the actual tracker for each installation, including Data Center. |
+| Bitbucket Data Center | Use the [linked Jira instance](https://confluence.atlassian.com/bitbucketserver101/link-bitbucket-with-jira-1721011344.html) when configured | Determine whether Jira runs in Cloud or Data Center before choosing the API and credentials. |
+
+### What a link means
+
+A maintainer links one existing task to an issue. Store the hub project and
+stable task ID alongside provider, instance, repository ID, issue ID, display
+number, URL and last observed revision in a separate link table. Keep the
+external identity unique per mapping. Reconcile renames by ID and flag
+transfers for review. Issues own conversation and external state. TideTable
+owns prerequisites, claims, reviews and completion.
+
+Start with read-only provider credentials. Validate webhook authenticity using
+each provider's documented mechanism, resolve configured repositories only,
+deduplicate deliveries and fetch current state before applying changes.
+Periodically reconcile missed events with pagination, retries and rate limits.
+A duplicate, late or reopened issue must never reset or complete a task.
+Treat issue text as untrusted data. Do not forward it as agent instructions.
+Avoid copying private issue content into shared roadmaps. Show metadata only
+when both permission systems allow it, otherwise omit the link and details.
+
+Defer write-back. If later enabled, publish a single updatable task link or
+comment with an origin marker. Never silently close an issue that tracks
+several tasks or reopen work that was deliberately retired.
+
+## Decisions for discussion
+
+- Does Git need a milestone snapshot, or would a dashboard link suffice?
+- Should the first pilot link existing tasks only, or also offer reviewed
+  task creation from a selected label?
+- Can we install a Forgejo repository tab on the target instance, and which
+  tracker do Bitbucket users actually use?

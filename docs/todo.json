@@ -1358,6 +1358,243 @@
       ]
     },
     {
+      "id": "6.1",
+      "title": "Forge issue links and task graphs",
+      "goal": "Connect existing issue trackers to TideTable without duplicating task ownership or scheduling.",
+      "tasks": [
+        {
+          "id": "6.1.2",
+          "title": "Connect a checkout to a trusted hub project",
+          "status": "pending",
+          "goal": "Opt in once per checkout to an existing hub project. Keep local and Git workflows available without automatic file sync.",
+          "touches": [
+            "tidetable/cli.py",
+            "tidetable/remote.py",
+            "crates/tidetable-core",
+            "tests",
+            "docs/integration-guide.md"
+          ],
+          "success": [
+            "Verify project access before saving a trusted machine-local binding. Never store tokens in Git or trust a repository-supplied server.",
+            "Show the active source, resolve omitted targets from nested directories, isolate worktrees and support explicit local mode, server overrides and unlinking.",
+            "Preserve unlinked workflows. Fail closed on offline or denied hub requests. Test Python and Rust clients."
+          ],
+          "prerequisites": [],
+          "complexity": "High",
+          "agent": "pro_dev_agent",
+          "created_at": "2026-12-31T02:00:55Z",
+          "updated_at": "2026-12-31T08:09:38Z"
+        },
+        {
+          "id": "6.1.3",
+          "title": "Preview roadmap migration and recover a failed cutover",
+          "status": "pending",
+          "goal": "Compare local and hub roadmaps, dependencies, revisions, history and active leases before migration.",
+          "touches": [
+            "tidetable",
+            "crates/tidetable-core",
+            "tests/multi_user",
+            "docs/forge-and-sync.md"
+          ],
+          "success": [
+            "Validate and back up both sides with writes paused. Require explicit resolution of divergent histories and never overwrite a populated hub.",
+            "Seed an empty hub once, reject stale previews, verify the cutover and rehearse recovery without losing claims or history."
+          ],
+          "prerequisites": [
+            "6.1.2"
+          ],
+          "complexity": "High",
+          "agent": "pro_dev_agent",
+          "created_at": "2026-12-31T08:09:38Z",
+          "updated_at": "2026-12-31T08:09:38Z"
+        },
+        {
+          "id": "6.1.4",
+          "title": "Serve an authenticated dependency graph",
+          "status": "pending",
+          "goal": "Return task and phase edges, status, readiness and revision together using the existing scheduling rules.",
+          "touches": [
+            "tidetable",
+            "crates/tidetable-core",
+            "web/src/lib/server",
+            "tests/parity"
+          ],
+          "success": [
+            "Check project grants in both hubs and allow the dashboard proxy to read the graph.",
+            "Shared fixtures cover blockers, completed phases, parallel labels, revocation and private project isolation."
+          ],
+          "prerequisites": [
+            "6.1.3"
+          ],
+          "complexity": "High",
+          "agent": "pro_dev_agent",
+          "created_at": "2026-12-31T08:09:38Z",
+          "updated_at": "2026-12-31T08:09:38Z"
+        },
+        {
+          "id": "6.1.5",
+          "title": "Explore the task graph in the dashboard",
+          "status": "pending",
+          "goal": "Group tasks by phase and distinguish phase dependencies from task prerequisites.",
+          "touches": [
+            "web/src",
+            "web/dashboard.test.js"
+          ],
+          "success": [
+            "Selecting a task highlights blockers and downstream tasks. Support keyboard navigation and a text list.",
+            "Refresh from the hub on events and reconnect. Clear results on denial and test a viewer losing access."
+          ],
+          "prerequisites": [
+            "6.1.4"
+          ],
+          "complexity": "High",
+          "agent": "pro_dev_agent",
+          "created_at": "2026-12-31T08:09:38Z",
+          "updated_at": "2026-12-31T08:09:38Z"
+        },
+        {
+          "id": "6.1.6",
+          "title": "Define forge connectors and persist explicit issue links",
+          "status": "pending",
+          "goal": "Map stable provider, instance, repository and issue IDs to hub projects and tasks in separate storage.",
+          "touches": [
+            "integrations",
+            "tidetable",
+            "crates/tidetable-core",
+            "docs/forge-and-sync.md"
+          ],
+          "success": [
+            "Only maintainers link or unlink existing tasks. Require access in both systems to reveal private metadata.",
+            "Cover multiple repositories, duplicate links, renames and transfer review. Document GitHub, Gitea, GitLab and Jira-backed Bitbucket mappings."
+          ],
+          "prerequisites": [
+            "6.1.5"
+          ],
+          "complexity": "High",
+          "agent": "pro_dev_agent",
+          "created_at": "2026-12-31T08:09:38Z",
+          "updated_at": "2026-12-31T08:09:38Z"
+        },
+        {
+          "id": "6.1.1",
+          "title": "Pilot Forgejo issue links in the read-only task graph",
+          "status": "pending",
+          "goal": "Use read-only Forgejo access to display explicitly linked issues in the TideTable graph. See docs/forge-and-sync.md.",
+          "touches": [
+            "integrations/forgejo",
+            "web/src",
+            "tests",
+            "docs/forge-and-sync.md"
+          ],
+          "success": [
+            "Test a private repository, two phases, a blocked task and a linked issue. Filter pull requests and paginate results.",
+            "Revoking either grant hides private links. Issue text is data and issue state never changes claims, reviews or task status."
+          ],
+          "prerequisites": [
+            "6.1.6"
+          ],
+          "complexity": "High",
+          "agent": "pro_dev_agent",
+          "created_at": "2026-12-31T00:48:21Z",
+          "updated_at": "2026-12-31T08:09:38Z"
+        },
+        {
+          "id": "6.1.7",
+          "title": "Reconcile Forgejo webhooks and missed updates",
+          "status": "pending",
+          "goal": "Verify deliveries for configured repositories, deduplicate and fetch current issue state.",
+          "touches": [
+            "integrations/forgejo",
+            "tests"
+          ],
+          "success": [
+            "Test invalid signatures, duplicates, out-of-order deliveries and reopened issues without changing task state.",
+            "Recover missed events with paginated reconciliation, retries and rate limits."
+          ],
+          "prerequisites": [
+            "6.1.1"
+          ],
+          "complexity": "High",
+          "agent": "pro_dev_agent",
+          "created_at": "2026-12-31T08:09:38Z",
+          "updated_at": "2026-12-31T08:09:38Z"
+        },
+        {
+          "id": "6.1.8",
+          "title": "Install the Forgejo repository Tasks tab",
+          "status": "pending",
+          "goal": "Provide a removable template bundle linking to the authenticated graph and a README fallback.",
+          "touches": [
+            "integrations/forgejo",
+            "docs/forge-and-sync.md"
+          ],
+          "success": [
+            "Exercise setup, repository mapping, version checks, upgrade and removal on a test instance.",
+            "No secrets in URLs or templates. Forge access alone cannot grant project access."
+          ],
+          "prerequisites": [
+            "6.1.7"
+          ],
+          "complexity": "High",
+          "agent": "pro_dev_agent",
+          "created_at": "2026-12-31T08:09:38Z",
+          "updated_at": "2026-12-31T08:09:38Z"
+        },
+        {
+          "id": "6.1.9",
+          "title": "Offer private offline reads and milestone snapshots",
+          "status": "pending",
+          "goal": "Keep caches optional and separate from todo discovery. Export consistent one-way snapshots only when enabled.",
+          "touches": [
+            "tidetable",
+            "crates/tidetable-core",
+            "tests",
+            "docs/forge-and-sync.md"
+          ],
+          "success": [
+            "Isolate stale caches by server, project and user. Refuse offline claims, clear on logout or denial and refresh on reconnect.",
+            "Check visibility, omit secrets and live state, skip unchanged snapshots and stop on manual edits. Test recovery."
+          ],
+          "prerequisites": [
+            "6.1.2",
+            "6.1.3"
+          ],
+          "complexity": "High",
+          "agent": "pro_dev_agent",
+          "created_at": "2026-12-31T08:09:38Z",
+          "updated_at": "2026-12-31T08:09:38Z"
+        },
+        {
+          "id": "6.1.10",
+          "title": "Rehearse the complete Forgejo and hub workflow",
+          "status": "pending",
+          "goal": "Validate both implementations and document deployment, permissions, recovery and removal.",
+          "touches": [
+            "tests/multi_user",
+            "tests/parity",
+            "docs/forge-and-sync.md",
+            "docs/integration-guide.md"
+          ],
+          "success": [
+            "Run shared Python and Rust tests for migration, graph visibility, concurrent claims, revocation, replay and offline behavior.",
+            "Demonstrate a private repository from connection through unlinking and rollback. Document limitations and operational checks."
+          ],
+          "prerequisites": [
+            "6.1.8",
+            "6.1.9"
+          ],
+          "complexity": "High",
+          "agent": "pro_dev_agent",
+          "created_at": "2026-12-31T08:09:38Z",
+          "updated_at": "2026-12-31T08:09:38Z"
+        }
+      ],
+      "prerequisites": [
+        "6.0"
+      ],
+      "task_order": "array"
+    },
+    {
       "id": "6.2",
       "title": "Granular task insertion and reordering",
       "goal": "Choose where tasks run while preserving identity, dependencies and claims across local and hub clients.",

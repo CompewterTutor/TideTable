@@ -334,7 +334,8 @@ What changed in one long dogfooding session driving Swaygent with
   unrelated library, so never document `pip install tidetable`. See `docs/module-plan.md`.
 - Markdown → JSON conversion is not implemented, by decision rather than
   omission.
-- No GitHub Issues sync (see `docs/philosophy.md` "Future Directions").
+- Issue links and a Forgejo graph are proposed in [the integration notes](forge-and-sync.md)
+  and tracked in 6.1.1. No forge sync runs today.
 - Skill directories were not readable by default. An `opencode` agent that opens
   a skill reference outside the worktree (a project-level `<repo>/.opencode/skills`
   or a global `~/.agents/skills`, `~/.config/opencode/skills`) was denied with

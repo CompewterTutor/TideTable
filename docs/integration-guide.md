@@ -10,6 +10,10 @@ client and [serving the hub](#serving-the-hub).
 
 ## Remote machines (hub client)
 
+A registered hub file and a local checkout do not automatically sync.
+See [roadmaps, issue links and the proposed Forgejo graph](forge-and-sync.md)
+for the current file layout and discussion of future options.
+
 Point any machine at a `tidetable serve` hub; the todo file stays on the hub and
 the `todo_file` argument becomes the project slug:
 
