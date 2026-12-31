@@ -1443,7 +1443,7 @@
         {
           "id": "6.1.5",
           "title": "Explore the task graph in the dashboard",
-          "status": "pending",
+          "status": "done",
           "goal": "Group tasks by phase and distinguish phase dependencies from task prerequisites.",
           "touches": [
             "web/src",
@@ -1459,7 +1459,10 @@
           "complexity": "High",
           "agent": "pro_dev_agent",
           "created_at": "2026-12-31T08:09:38Z",
-          "updated_at": "2026-12-31T08:09:38Z"
+          "updated_at": "2026-12-31T08:36:05Z",
+          "started_at": "2026-12-31T08:31:38Z",
+          "changelog": "explore live task dependencies and phase blockers in the dashboard",
+          "completed_at": "2026-12-31T08:36:05Z"
         },
         {
           "id": "6.1.6",

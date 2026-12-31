@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { indexGraph } from './src/lib/graph.js';
 import { createServer } from 'node:http';
 import assert from 'node:assert/strict';
 import { generateKeyPairSync, sign, randomBytes, createHash, createHmac } from 'node:crypto';
@@ -191,4 +192,22 @@ test('Tidepool can run independently and is absent when disabled', async t => {
   event.url = new URL('/login/tidepool', origin);
   event.request = new Request(event.url, { method: 'POST', headers: { origin } });
   assert.equal((await disabled({ event })).status, 405);
+});
+
+test('graph distinguishes phase and task edges and replaces stale indexes', () => {
+  const a = { id: '1', prerequisites: [], tasks: [
+    { id: '1.1', prerequisites: [], ready: false, parallel_group: 'a' },
+    { id: '1.2', prerequisites: ['1.1'], ready: true, parallel_group: 'a' },
+    { id: '1.3', prerequisites: [], parallel_group: 'a' }
+  ] };
+  const b = { id: '2', prerequisites: ['1'], tasks: [
+    { id: '2.1', prerequisites: ['1.1'] }
+  ] };
+  const index = indexGraph([a, b]);
+  assert.deepEqual(index.dependents.get('1.1').map(t => t.id), ['1.2', '2.1']);
+  assert.deepEqual(index.following.get('1'), [b]);
+  assert.equal(index.byId.get('1.2').ready, true);
+  assert.equal(index.byId.get('2.1').phase.id, '2');
+  assert.equal(indexGraph([a]).byId.has('2.1'), false);
+  assert.equal(indexGraph([]).tasks.length, 0);
 });

@@ -108,6 +108,8 @@
         <a href="/">Fleet</a>
         <span class="muted"> · </span>
         <a href="/agents">Agents</a>
+        <span class="muted"> · </span>
+        <a href={`/p/${encodeURIComponent(slug)}/graph`}>Task graph</a>
       </nav>
     </div>
     <div class="auth">

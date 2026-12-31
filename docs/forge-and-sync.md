@@ -1,6 +1,6 @@
 # Forge issues, task graphs and local roadmaps
 
-Design for [phase 6.1](todo.json). The connector, graph and automatic
+Design for [phase 6.1](todo.json). The dashboard graph is available. The forge connector and automatic
 snapshot workflow below are proposals. No external accounts are connected.
 
 ## Delivery order
@@ -120,6 +120,26 @@ seeded bytes. If the hub has newer work, preserve it and reconcile manually.
 The source is never rewritten. Disconnect linked clients before resuming
 local work.
 
+## Explore a project graph
+
+Open **Task graph** from the project page or visit `/p/<slug>/graph`.
+Select a task by title or ID. The center card shows the current task,
+with immediate prerequisites to its left and direct dependents to its
+right. A separate dashed row shows phase dependencies. Amber indicates
+an unmet prerequisite. Select any adjacent card to follow that edge.
+Use Tab and Enter to move between tasks. **List** groups text equivalents
+by phase, including blockers. Search and the phase filter narrow the
+navigator without hiding dependencies of the selected task.
+
+The graph reads `GET /api/<slug>/graph` using the current dashboard session.
+It refreshes on events and reconnection and polls every 30 seconds for
+changes that emit no event. A denied read clears the graph. To run the
+browser rehearsal in `web/`, run `npm ci`, `npm run build` and
+`npm run test:graph`. Set `TT_CHROME` to a local Chromium executable if the
+Playwright browser is unavailable. The test uses an isolated loopback server,
+fixture identity and simulated stream. It checks keyboard activation, mobile
+width, reconnect and revocation without signing in to a live deployment.
+
 ## First experiment for Forgejo
 
 Add a **Tasks** repository tab using Forgejo's documented
@@ -137,7 +157,7 @@ test upgrades because [templates can change](https://forgejo.org/docs/latest/adm
   phase dependencies. Select a task to highlight blockers, downstream tasks
   and linked issues. Include a keyboard-accessible list and text status.
   Show readiness from TideTable. Parallel groups are labels only.
-- Add a permission-checked graph response to both hubs and the dashboard
+- Use the existing permission-checked graph response through the dashboard
   proxy. [List omits edges](../tidetable/cli.py) and per-task dependency
   requests can observe different revisions. Use the existing DAG helpers. Recheck grants on refresh,
   clear results on denial and refresh after relevant events.

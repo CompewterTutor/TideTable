@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Project pages link to an interactive task graph and accessible list. Follow
+  dependencies, search by title or ID and see live blockers grouped by phase.
+
 - The graph API and CLI return phase and task dependencies, readiness and
   blockers together with the event revision.
 
