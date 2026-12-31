@@ -118,7 +118,7 @@ def exercise(root: Path, rust: bool) -> dict:
         call("stream?slug=unknown", status=404)
         call("missing/list", status=404)
         call("demo/heartbeat", {"agent_id": "a", "host": "fixture", "repo": "repo"})
-        for route in ("ready", "ready?disjoint=1", "next", "list", "parallel", "deps?task=1.0.2",
+        for route in ("ready", "ready?disjoint=1", "next", "list", "graph", "parallel", "deps?task=1.0.2",
                       "validate", "sessions", "sidebar", "base", "look-queue", "history", "conflicts"):
             call("demo/" + route)
         call("demo/deps", status=400)
@@ -154,7 +154,7 @@ def exercise(root: Path, rust: bool) -> dict:
         call("demo/move", {"task": inserted["id"], "position": "last", "owner": "a", "base": 0}, status=409)
         call("demo/status", {"task": inserted["id"], "status": "cancelled", "owner": "a"})
         call("demo/status", {"task": added["id"], "status": "cancelled", "owner": "a"})
-        for route in ("history", "base", "list", "sessions", "validate", "ready"):
+        for route in ("history", "base", "list", "graph", "sessions", "validate", "ready"):
             call("demo/" + route)
         assert set(serve.ROUTES) <= seen, set(serve.ROUTES) - seen
         assert all((m, "/api/{slug}/" + v) in seen for m, v in remote.ROUTES.values())
@@ -341,7 +341,7 @@ def check_clients() -> None:
                                for cls in (PythonClient, RustClient, RustOwnership, RustRollout))
     suite.addTest(RustMigration("test_seed_restart_and_rollback"))
     # Run wire-level cases only. The other tests patch Python dispatch internals.
-    for case in ("revoke_during_backlogged_replay", "replay_uses_registry_slug_even_if_log_has_a_slug",
+    for case in ("graph_revocation", "revoke_during_backlogged_replay", "replay_uses_registry_slug_even_if_log_has_a_slug",
                  "discovery_and_reads_are_filtered_before_loading", "effective_action_contract",
                  "agent_reads_only_its_project_and_cannot_clear_review",
                  "idle_dashboard_and_token_streams_close_on_grant_loss"):

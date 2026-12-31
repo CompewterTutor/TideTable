@@ -1087,6 +1087,31 @@ def list_tasks(data: dict) -> None:
         print(f"  {status.replace('_', ' ').title()}: {count}")
 
 
+def graph_payload(path: str) -> dict:
+    """Read both the roadmap and event revision under the writer's file lock."""
+    with FileLock(path):
+        data = load_todo(path)
+        revision = len(read_events(path))
+    ready = {t["id"] for t in ready_tasks(data)}
+    blocked = {t["id"]: t["blocked_by"] for t in blocked_report(data)}
+
+    def node(item: dict) -> dict:
+        return {"id": item["id"], "title": item.get("title", ""),
+                "prerequisites": item.get("prerequisites", [])}
+
+    return {"revision": revision, "phases": [
+        {**node(p), "complete": phase_is_complete(p), "tasks": [
+            {**node(t), "status": t.get("status"), "parallel_group": t.get("parallel_group"),
+             "ready": t["id"] in ready, "blocked_by": blocked.get(t["id"], [])}
+            for t in p.get("tasks", [])]}
+        for p in data.get("phases", [])]}
+
+
+def cmd_graph(args) -> int:
+    emit_json(graph_payload(args.todo_file))
+    return 0
+
+
 def list_payload(data: dict) -> dict:
     return {
         "phases": [
@@ -2362,6 +2387,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = add_command("list", "Status overview", json_out=True)
     p.set_defaults(func=cmd_list)
+
+    p = add_command("graph", "Dependency graph and readiness as JSON", json_out=True)
+    p.set_defaults(func=cmd_graph)
 
     p = add_command("parallel", "Parallel groups", json_out=True)
     p.set_defaults(func=cmd_parallel)

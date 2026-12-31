@@ -362,7 +362,7 @@ Serving requests does not start a projector.
 
 `tidetable serve` exposes the same DAG logic over HTTP for remote workers
 and the read-only dashboard. It is the single writer: GET routes
-(`ready`, `next`, `list`, `deps`, `history`, `look-queue`, `validate`, `parallel`, `conflicts`)
+(`ready`, `next`, `list`, `graph`, `deps`, `history`, `look-queue`, `validate`, `parallel`, `conflicts`)
 call the CLI functions and return the `--json` shapes, beside `sidebar`, `sessions` and `base`; POST routes (`start`, `done`,
 `reset`, `status`, `add`, `add-phase`, `move`, `edit`, `look-defer`, `look-clear`) hold a server lock plus
 `FileLock`, reload inside the lock, and enforce claim leases. `status` only retires a
@@ -374,6 +374,16 @@ older force behavior for legacy claims during migration. `look-defer` also answe
 `needs_human_look`, `cancelled` or `moved`. `look-clear` takes a
 `reject` body flag (`tidetable look-clear SLUG ID --reject` over `--server`) to send the
 task back to `pending` instead of `done`.
+
+`GET /api/<slug>/graph` and `tidetable graph PROJECT --json` return one
+locked snapshot of the roadmap and its event count (`revision`). In local
+mode supply a file instead of the project slug. Each phase lists its own
+`prerequisites`, completion and tasks. Tasks include IDs, titles, status,
+task prerequisites, `ready`, `blocked_by` and an optional parallel label.
+The server computes eligibility. The event count is a hub write base, not
+a content hash for files edited outside the hub. Only readers of the project
+can fetch this graph. No task descriptions, session data or agent config
+are returned.
 
 Every write to an existing task may carry a `base`, the event count from `GET /api/<slug>/base`
 when the caller decided. If the task changed after it, the hub answers `409` with

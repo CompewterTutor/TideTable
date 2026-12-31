@@ -48,6 +48,7 @@ enum Command {
         disjoint: bool,
     },
     List(JsonFile),
+    Graph(JsonFile),
     Deps {
         #[command(flatten)]
         input: JsonFile,
@@ -132,6 +133,7 @@ fn run(command: Command) -> Result<TextOutput> {
                 disjoint,
             )
         }
+        Graph(input) => commands::graph(&input.file)?,
         List(input) => commands::list(&Todo::load(input.file)?),
         Deps { input, id } => commands::deps(&Todo::load(input.file)?, &id),
         Parallel(input) => {

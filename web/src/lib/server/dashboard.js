@@ -120,7 +120,7 @@ export async function createDashboard(env) {
     }
     let response;
     if (proxy) {
-      if (!signedPost && path !== '/api/admin/access' && !/^\/api\/(projects|stream|[\w.-]+\/(list|sessions|ready|history))$/.test(path))
+      if (!signedPost && path !== '/api/admin/access' && !/^\/api\/(projects|stream|[\w.-]+\/(list|sessions|ready|history|graph))$/.test(path))
         return new Response(null, { status: 404 });
       const target = path + url.search;
       let body;

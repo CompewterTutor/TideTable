@@ -25,7 +25,7 @@ ROUTE_POLICY = {
     ("GET", "/api/projects"): "read",
     ("GET", "/api/stream"): "read",
     **{("GET", "/api/{slug}/" + verb): "read" for verb in (
-        "ready", "next", "list", "deps", "history", "look-queue", "validate",
+        "ready", "next", "list", "graph", "deps", "history", "look-queue", "validate",
         "parallel", "sessions", "sidebar", "base", "conflicts")},
     **{("POST", "/api/{slug}/" + verb): "work" for verb in (
         "start", "done", "reset", "look-defer", "heartbeat")},

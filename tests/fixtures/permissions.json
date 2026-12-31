@@ -15,6 +15,7 @@
     "GET /api/{slug}/ready": "read",
     "GET /api/{slug}/next": "read",
     "GET /api/{slug}/list": "read",
+    "GET /api/{slug}/graph": "read",
     "GET /api/{slug}/deps": "read",
     "GET /api/{slug}/history": "read",
     "GET /api/{slug}/look-queue": "read",

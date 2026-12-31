@@ -68,6 +68,7 @@ and is never defaulted.
 | `status <file> <id> cancelled\|moved` | Retire a task: `cancelled`, or `moved --moved-to <id>`. Nothing else; every other transition has its own command. Refuses another agent's live claim unless `--force` |
 | `list <file>` | Status overview per phase, with a summary |
 | `parallel <file>` | Parallel groups, marking which members are runnable now |
+| `graph <file> --json` | Phase and task prerequisites, readiness, blockers and the event revision in one snapshot. |
 | `deps <file> <id>` | What a task waits on and what it unblocks |
 | `move <file> <id> <placement>` | Reorder a task within its phase using the same placement flags as `add`. |
 | `add <file> --title <t> [placement]` | Append with `--phase <id>` or choose a position below. Accepts `--goal`, `--prereq` (repeatable), `--complexity`, `--agent`, `--parallel-group`, `--touches`, `--success`, and the [schedule fields](#dates-and-estimates) `--planned-start`, `--estimate`, `--due` |

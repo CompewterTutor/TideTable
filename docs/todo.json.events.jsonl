@@ -100,3 +100,5 @@
 {"at": "2026-12-31T08:19:32Z", "event": "done", "task": "6.1.2", "owner": "codex-61", "from": "in_progress", "to": "done", "changelog": "Connect Git checkouts to verified hub projects with shared Python and Rust defaults, explicit overrides and offline disconnect"}
 {"at": "2026-12-31T08:24:32Z", "event": "start", "task": "6.1.3", "owner": "codex-61", "from": "pending", "to": "in_progress", "lease_expires_at": "2026-12-31T09:24:32Z"}
 {"at": "2026-12-31T08:28:16Z", "event": "done", "task": "6.1.3", "owner": "codex-61", "from": "in_progress", "to": "done", "changelog": "preview, back up and recover offline roadmap migrations"}
+{"at": "2026-12-31T08:28:17Z", "event": "start", "task": "6.1.4", "owner": "codex-61", "from": "pending", "to": "in_progress", "lease_expires_at": "2026-12-31T09:28:17Z"}
+{"at": "2026-12-31T08:31:35Z", "event": "done", "task": "6.1.4", "owner": "codex-61", "from": "in_progress", "to": "done", "changelog": "serve authenticated dependency graphs from one roadmap revision"}

@@ -134,6 +134,7 @@ pub(crate) const READS: &[&str] = &[
     "deps",
     "history",
     "list",
+    "graph",
     "parallel",
     "sidebar",
     "look-queue",
@@ -310,6 +311,9 @@ impl Hub {
     fn read(&self, slug: &str, v: &str, q: &Value) -> Api {
         let _read = WRITER.read().map_err(internal)?;
         let path = self.path(slug)?;
+        if v == "graph" {
+            return Ok(commands::graph(&path).map_err(disk)?.json);
+        }
         let todo = Todo::load(&path).map_err(disk)?;
         let tiers = || Tiers::resolve(&todo, &path).map_err(disk);
         let disjoint = yes(&q["disjoint"]);

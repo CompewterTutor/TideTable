@@ -126,6 +126,13 @@ class AuthorizationTests(unittest.TestCase):
                             self.assertEqual(self.request(path, {"force": "true"}).status,
                                              200 if role == "Maintainer" else 403)
 
+    def test_graph_revocation(self):
+        for dashboard in (False, True):
+            self.assertEqual(self.request("/api/alpha/graph", dashboard=dashboard).status, 200)
+        self.change("revoke", target=self.user, project="alpha")
+        for dashboard in (False, True):
+            self.assertEqual(self.request("/api/alpha/graph", dashboard=dashboard).status, 403)
+
     def test_effective_action_contract(self):
         db = serve.tokens_db_for_registry(self.registry)
         mint.manage(self.registry, db, self.admin, {

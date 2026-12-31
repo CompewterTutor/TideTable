@@ -65,6 +65,27 @@ export function fetchProjectList(slug: string): Promise<ListPayload> {
   return getJson<ListPayload>(`/api/${encodeURIComponent(slug)}/list`);
 }
 
+export interface GraphTask extends PhaseTask {
+  prerequisites: string[];
+  parallel_group: string | null;
+  ready: boolean;
+  blocked_by: string[];
+}
+
+export interface GraphPhase extends PhaseSummary {
+  prerequisites: string[];
+  tasks: GraphTask[];
+}
+
+export interface GraphPayload {
+  revision: number;
+  phases: GraphPhase[];
+}
+
+export function fetchGraph(slug: string): Promise<GraphPayload> {
+  return getJson<GraphPayload>(`/api/${encodeURIComponent(slug)}/graph`);
+}
+
 export interface StreamOptions {
   /** The `id:` of the last frame seen; opaque, not a number. */
   since?: string;

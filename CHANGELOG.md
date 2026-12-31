@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The graph API and CLI return phase and task dependencies, readiness and
+  blockers together with the event revision.
+
 - `tidetable migrate` previews and backs up a stopped roadmap, seeds an
   empty hub and supports rollback if no new work has been recorded.
 

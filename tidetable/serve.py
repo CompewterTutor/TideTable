@@ -59,6 +59,7 @@ ROUTES: dict[tuple[str, str], str] = {
     ("GET", "/api/{slug}/ready"): "cmd_ready",
     ("GET", "/api/{slug}/next"): "cmd_next",
     ("GET", "/api/{slug}/list"): "cmd_list",
+    ("GET", "/api/{slug}/graph"): "cmd_graph",
     ("GET", "/api/{slug}/deps"): "cmd_deps",
     ("GET", "/api/{slug}/history"): "cmd_history",
     ("GET", "/api/{slug}/look-queue"): "cmd_look_queue",
@@ -431,6 +432,8 @@ def handle_get(route: str, slug: str | None, query: Mapping[str, str],
     todo_path = todo_path_for_slug(slug, registry)
     if todo_path is None:
         return 404, {"error": f"unknown slug: {slug}"}
+    if route == "/api/{slug}/graph":
+        return 200, cli.graph_payload(todo_path)
     data = cli.load_todo(todo_path)
 
     if route == "/api/{slug}/ready":

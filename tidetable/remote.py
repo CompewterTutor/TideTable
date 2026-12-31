@@ -33,6 +33,7 @@ ROUTES = {
     "next": ("GET", "next"),
     "ready": ("GET", "ready"),
     "list": ("GET", "list"),
+    "graph": ("GET", "graph"),
     "parallel": ("GET", "parallel"),
     "deps": ("GET", "deps"),
     "history": ("GET", "history"),

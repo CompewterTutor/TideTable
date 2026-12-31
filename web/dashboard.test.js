@@ -116,6 +116,9 @@ test('OIDC callback, session, proxy and logout', async t => {
   assert.equal(await login({ email: 'sam@example.org' }), 200);
   assert.equal(principal, createHash('sha256').update(JSON.stringify([issuer, 'sam'])).digest('hex'));
   const first = principal;
+  assert.equal((await send('/api/demo/graph')).status, 200);
+  assert.equal((await send('/api/demo/graph', 'POST')).status, 405);
+  assert.equal((await send('/api/demo/graph/raw')).status, 404);
   assert.equal((await send('/api/credentials', 'POST', 'https://foreign.example', '{}')).status, 403);
   const inventory = await send('/api/credentials', 'POST', origin, '{"action":"list"}');
   assert.equal(inventory.status, 200);

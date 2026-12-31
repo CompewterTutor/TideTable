@@ -244,6 +244,33 @@ pub fn next(todo: &Todo, tiers: &Tiers, owner: &str, resume: bool, disjoint: boo
     }
 }
 
+pub fn graph(path: &Path) -> Result<Output> {
+    let (todo, revision) = {
+        let _lock = crate::FileLock::acquire(path)?;
+        (Todo::load(path)?, read_events(path)?.len())
+    };
+    let ready: std::collections::HashSet<_> =
+        ready_tasks(&todo).into_iter().map(|t| t.id()).collect();
+    let blocked: std::collections::HashMap<_, _> = blocked_tasks(&todo)
+        .into_iter()
+        .map(|(t, why)| (t.id(), why))
+        .collect();
+    let phases: Vec<_> = todo
+        .phases()
+        .map(|phase| {
+            let tasks: Vec<_> = phase.tasks().map(|t| json!({
+            "id": t.id(), "title": title(t.data()), "status": raw(t.data(),"status"),
+            "prerequisites": t.prerequisites(), "parallel_group": raw(t.data(),"parallel_group"),
+            "ready": ready.contains(&t.id()),
+            "blocked_by": blocked.get(&t.id()).map(Vec::as_slice).unwrap_or_default()
+        })).collect();
+            json!({"id":phase.id(), "title":title(phase.data()),"complete":phase.is_complete(),
+               "prerequisites":phase.prerequisites(),"tasks":tasks})
+        })
+        .collect();
+    Ok(ok(json!({"revision":revision,"phases":phases})))
+}
+
 pub fn list(todo: &Todo) -> Output {
     // Trimmed on purpose: this is the overview, `ready` has the whole task.
     let row = |data: &Map<String, Value>| {

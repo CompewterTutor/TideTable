@@ -2584,7 +2584,8 @@ class DefaultTodoTest(unittest.TestCase):
         self.assertIsNone(args.todo_file)
         args = cli.build_parser().parse_args(["tkrun", "adjudicate", "rm -rf x"])
         self.assertIsNone(args.todo_file)
-        self.assertEqual(args.command, "rm -rf x")
+        self.assertEqual((args.command, args.tkrun_command), ("tkrun", "adjudicate"))
+        self.assertEqual(args.shell_command, "rm -rf x")
 
 
 class PlainHttpWarningTest(unittest.TestCase):
@@ -2774,6 +2775,35 @@ class TestRemoteClient(unittest.TestCase):
         with redirect_stdout(out), redirect_stderr(err):
             code = cli.main(head + list(argv))
         return code, out.getvalue(), err.getvalue()
+
+    def test_graph_reaches_the_hub(self):
+        data = todo(phase("1.0", task("1.0.1", parallel_group="g", goal="private detail"),
+                          task("1.0.2", prerequisites=["1.0.1"], parallel_group="g")),
+                    phase("2.0", task("2.0.1"), prerequisites=["1.0"]))
+        jsonio.write_json(data, self.todo_path)
+
+        def graph():
+            rc, out, err = self.run_cli("graph", "demo", "--json")
+            self.assertEqual(rc, 0, err)
+            self.assertNotIn("private detail", out)
+            payload = json.loads(out)
+            self.assertEqual(payload, cli.graph_payload(self.todo_path))
+            return payload
+
+        before = graph()
+        a, b = before["phases"]
+        self.assertEqual(before["revision"], 0)
+        self.assertTrue(a["tasks"][0]["ready"])
+        self.assertEqual(a["tasks"][1]["parallel_group"], "g")
+        self.assertEqual(a["tasks"][1]["blocked_by"], ["task 1.0.1"])
+        self.assertEqual(b["prerequisites"], ["1.0"])
+        self.assertEqual(b["tasks"][0]["blocked_by"], ["phase 1.0"])
+        for tid in ("1.0.1", "1.0.2"):
+            self.assertEqual(self.run_cli("done", "demo", tid)[0], 0)
+        after = graph()
+        self.assertEqual(after["revision"], 2)
+        self.assertTrue(after["phases"][0]["complete"])
+        self.assertTrue(after["phases"][1]["tasks"][0]["ready"])
 
     def test_task_placement_reaches_the_hub(self):
         code, out, err = self.run_cli("add", "demo", "--next", "--title", "Next")
